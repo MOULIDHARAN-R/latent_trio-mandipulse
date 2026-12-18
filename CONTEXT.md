@@ -3,6 +3,12 @@
 > Context file for the team and any AI coding assistant working on this repo.
 > Read this fully before writing code. If something here conflicts with a later
 > decision, update this file first.
+>
+> **Start here (any new chat or Claude Code session):**
+> 1. Ask who you're helping: Member A (owner), B or C. All three use the same Claude account and this project, so the person will say "I'm Member B" (or A / C) at the start of a chat.
+> 2. If B or C isn't set up yet (no `aws configure`, repo not cloned): guide them through **section 12.3**.
+> 3. Otherwise read the **Status log** and **"Next for Member A"** at the end, and section 9, to find the current step. We work **one step at a time, one person at a time**; each member commits and pushes their own step after `git pull`.
+> 4. Never ask for or accept access keys or secrets in chat.
 
 ---
 
@@ -247,7 +253,7 @@ mandipulse/
 
 ## 9. Build plan: 3 parts, done one after another
 
-Member A does the full setup, then B and C join (see section 12). After that, all three of us focus on the same part at a time. Each part ends with a **checkpoint**: deployed, committed, and a 30-second screen recording saved as backup footage.
+Member A does the full setup, then B and C join (see section 12). **We work one step at a time, one person at a time: no parallel work.** Steps go in the order listed. The person on a step finishes it (deployed + tested), **commits and pushes it themselves**, then the next person runs `git pull` and takes the next step. The others test or review meanwhile. Each part ends with a **checkpoint**: deployed, committed, and a 30-second screen recording saved as backup footage.
 
 ### PART 1: Core loop (Fri Dec 18, 3 PM → Sat Dec 19, ~10 AM)
 **Goal:** speak a price → it shows up on the public board.
@@ -444,82 +450,82 @@ git commit -m "chore: initialize MandiPulse repo with project context, README an
 git push origin main
 ```
 
-#### A11. Member A checklist
-- [ ] AWS account created, root MFA on
-- [ ] 3 IAM users created (`member-a/b/c`) with AdministratorAccess; each has their own CLI key; `member-a` configured on the laptop
-- [ ] Budget alert on, region set to Sydney
-- [ ] Repo public, B and C invited
-- [ ] Bedrock text and image tests pass (model ID and region noted)
-- [ ] Transcribe Tamil and Hindi tests done; test bucket deleted
-- [ ] Open-Meteo works
-- [ ] Laptop tools installed; `get-caller-identity` shows `member-a`
-- [ ] First commit pushed
+#### A11. Member A checklist (status Dec 18, 6:20 PM IST)
+- [x] AWS account created (root MFA: confirm it's on)
+- [x] IAM users `member-a`, `member-b`, `member-c` created (Dec 18, 6:28 PM IST); B and C received their CLI keys privately
+- [x] Budget / spend limit on ($20/month hard limit), region Sydney
+- [x] Repo created (`latent_trio-mandipulse`). [ ] B and C invited as collaborators
+- [x] Bedrock text test passes with **Nova Lite** (Haiku still denied). [ ] Image test (Nova Lite as stand-in) not done yet; can wait until Part 2
+- [x] Transcribe Tamil done. [ ] Hindi test (optional). [ ] Delete test bucket `mandipulse-test-539883645698` after Hindi test
+- [x] Open-Meteo works
+- [ ] Laptop: confirm `git`, `python`, `aws`, `sam` versions and that `aws sts get-caller-identity` shows `member-a`
+- [x] First commit pushed
 
 ---
 
 ### 12.2 Handover: A → B and C
 
-Send **each** person a **private** message (not the group) with:
+**A creates one IAM user + one CLI access key per member** (the console's "console access" checkbox is missing on our Builder-ID account, so B and C use the CLI, and look at AWS console pages on A's screen when needed):
+1. AWS console → **IAM → Users → Create user** → name `member-b` → Next → **Attach policies directly** → tick `AdministratorAccess` → Next → **Create user**.
+2. Click `member-b` → **Security credentials** tab → **Create access key** → choose **Command Line Interface (CLI)** → tick the confirmation → Next → **Create access key**.
+3. The page shows the **Access key ID** and **Secret access key** once. Click **Download .csv file** and keep it safe (never commit it; `*.csv` is in `.gitignore`).
+4. Give the two values to member B **privately**: in person, or a direct message that you delete afterwards. **Never** the team group, GitHub, email threads, or any Claude chat.
+5. Repeat for `member-c`.
+6. GitHub repo → **Settings → Collaborators → Add people** → add B and C.
+
+If a key is ever pasted somewhere public or into a chat: IAM → that user → Security credentials → **Deactivate + Delete** the key and create a new one.
+
+Then send each person this message (privately, with their key) and post the non-secret parts in the team group:
 
 ```
-Hi! Setup is done. Your details:
+Hi! You're set up for MandiPulse.
 
-AWS console: <team-page invite email, or "use my screen / terminal only">
-IAM user name: member-b  (create your own CLI access key: IAM -> Users -> member-b -> Security credentials)
-(Never send passwords or access keys in chat. Each person creates their own key.)
+IAM user: member-b   (access key ID + secret sent to you separately; never share them)
+Region:   ap-southeast-2 (Sydney)
+Repo:     https://github.com/MOULIDHARAN-R/latent_trio-mandipulse  (accept the GitHub invite email first)
+Text model: Amazon Nova Lite (amazon.nova-lite-v1:0)
 
-GitHub repo: https://github.com/<member-a>/mandipulse
--> Accept the collaborator invite in your email first.
-
-Region: ap-southeast-2 (Sydney)
-Bedrock models: Haiku 5.5 (text) + Sonnet 5.5 (photos), Geo inference profile IDs: <ids>
-Transcribe quality: Tamil <OK/bad>, Hindi <OK/bad>
-
-Follow section 12.3 of CONTEXT.md in the repo. Message me when you see ✅.
+Clone the repo, open CONTEXT.md and follow section 12.3.
+Open a new chat in our Claude project (winter hacks) and say "I'm Member B"; Claude will guide you.
+Message me when you see ✅.
 ```
-
-Then post the non-secret details (repo URL, region, model ID, Transcribe result) in the **team group** too, and add them to the **"Setup results"** table at the end of CONTEXT.md. Commit that change.
 
 ---
 
 ### 12.3 Members B and C: joining (about 30 min each)
 
-You don't create anything in AWS. You only connect to what A set up.
+> **Claude, if you are helping Member B or C:** walk them through B1-B9 below one step at a time, check each result before moving on, and never ask them to paste their access key or secret into the chat. After B9, find the first unchecked step in section 9 / "Next for Member A" / the Status log and tell them whether it's their turn (one step at a time, one person at a time).
 
-#### B1. Accept and log in
+You don't create anything in AWS yourself. You only connect to what A set up.
+**Using Claude:** log in to the team's Claude account, open the **winter hacks** project, start a **new chat**, and say *"I'm Member B"* (or C). Claude reads this file and walks you through your setup or your current step. Claude Code opened inside the repo folder works too (it reads `CLAUDE.md`).
+
+#### B1. Accept invites
 1. **GitHub:** open the invite email from GitHub → **Accept invitation**.
-2. **AWS:** accept the team-page invite A sent (sign in with your own Builder ID). If A used the terminal-only backup, skip this and go to B4 (create your own CLI access key for your IAM user).
-3. Top right: check the region is **Asia Pacific (Sydney)**.
-4. Set up **MFA** for your own user: **IAM → Users → your name → Security credentials → Assign MFA**.
+2. **AWS:** you have no console login; you get an access key ID + secret from A privately. Need to see a console page? Ask A to share their screen.
 
-#### B2. Look around (5 min, helps a lot later)
-Open each of these once so you know where things are:
-- **Lambda**, **API Gateway**, **DynamoDB**, **S3** (empty for now; SAM will create things here)
-- **Bedrock → Playground**: try the same text test A did
-- **CloudWatch → Log groups**: this is where you'll see errors from our Lambdas
-- **Amplify**: this is where the website will be hosted
+#### B2. Know where things are (5 min)
+Ask A to show these once: **Lambda**, **API Gateway**, **DynamoDB**, **S3**, **Bedrock → Playground**, **CloudWatch → Log groups** (where Lambda errors appear), **Amplify** (website hosting).
 
 #### B3. Install tools on your laptop
-Same table as **A9** in 12.1: Git, Python 3.12, AWS CLI v2, AWS SAM CLI, VS Code.
+Same table as **A9** in 12.1: Git, Python 3.12, AWS CLI v2, AWS SAM CLI, VS Code (and Claude Code if you use it).
 
-#### B4. Create your own access key
-1. Logged in as **your** user: go to **IAM → Users → your name → Security credentials → Create access key**.
-2. Use case: **Command Line Interface (CLI)** → tick the confirmation → Create.
-3. Copy the **Access key ID** and **Secret access key**. The secret is shown only once. **Never share it.**
+#### B4. Keep your key safe
+- Never paste it into Claude, GitHub, the group, or any file inside the repo.
+- Only place it goes: the `aws configure` prompt (B5), which saves it in your user folder (`~/.aws/`), outside the repo.
 
 #### B5. Connect your laptop
 ```bash
 aws configure
-# AWS Access Key ID:     <yours>
-# AWS Secret Access Key: <yours>
+# AWS Access Key ID:     <from A>
+# AWS Secret Access Key: <from A>
 # Default region name:   ap-southeast-2
 # Default output format: json
 ```
 
 #### B6. Get the repo
 ```bash
-git clone https://github.com/<member-a>/mandipulse.git
-cd mandipulse
+git clone https://github.com/MOULIDHARAN-R/latent_trio-mandipulse.git
+cd latent_trio-mandipulse
 git config user.name "Your Name"
 git config user.email "your-github-email"
 ```
@@ -550,7 +556,7 @@ If the push is rejected, run `git pull --rebase` and push again.
 
 #### B9. Member B / C checklist
 - [ ] GitHub invite accepted
-- [ ] Logged in to AWS with my own user, new password set, MFA on, region Sydney
+- [ ] `aws configure` done with my own key, region Sydney
 - [ ] Tools installed, all 5 check commands work
 - [ ] `aws sts get-caller-identity` shows my own username
 - [ ] Repo cloned and my README commit pushed
@@ -561,6 +567,7 @@ Post ✅ in the group when done.
 ---
 
 ### Team git rules (everyone)
+- **All three members (A, B, C) pull, commit and push** their own work directly to `main`. Collaborator access is needed (A invites B and C).
 - Run `git pull --rebase` **before you start** and **before every push**.
 - Make small commits often: `feat:`, `fix:`, `chore:`, `docs:`.
 - Say in the group which file you're editing. Don't edit the same file at the same time.
@@ -584,14 +591,15 @@ Post ✅ in the group when done.
 | Item | Value |
 |---|---|
 | AWS region | ap-southeast-2 (Sydney). Account upgraded to PAID plan on Dec 18 (Free plan blocked Transcribe and Bedrock); $140 credits still apply; $20 monthly hard spend limit set |
-| Text model (Haiku 5.5) ID | anthropic.claude-haiku-5-5 |
+| Text model IN USE | **amazon.nova-lite-v1:0** (on-demand, Sydney). Works on Transcribe output |
+| Text model (Haiku 5.5) ID | anthropic.claude-haiku-5-5 (still AccessDenied; support case #179759329300320) |
 | Text model inference profile ID (Geo) | au.anthropic.claude-haiku-5-5 (shown by the console for Sydney) |
 | Vision model (Sonnet 5.5) ID / profile ID | |
 | Haiku vs Sonnet photo test result | |
 | Transcribe Tamil quality (Sydney) | Works (ta-IN, batch). Output is Tamil script with digits and the rupee sign, e.g. `தக்காளி கிலோ ₹99.` Heard item and unit correctly. Misheard price: said 9, got 99. So a confirm-and-edit screen and a fair-price-band warning are mandatory |
 | Transcribe Hindi quality (Sydney) | |
 | Repo URL | https://github.com/MOULIDHARAN-R/latent_trio-mandipulse |
-| Open-Meteo works? | |
+| Open-Meteo works? | Yes (Dec 18): Madurai returned hourly visibility (~16-20 km) and temperature_2m |
 
 ### Status log (Dec 18, evening)
 - Free plan blocked Transcribe ("available on a paid plan") and, we believe, Bedrock. We upgraded to Paid on Dec 18 17:27 IST. Remaining credits carry over (AWS FAQ). Hard spend limit $20/month set; email alerts at 50/75/90%.
@@ -604,3 +612,12 @@ Post ✅ in the group when done.
 - DECISION (Dec 18, 6:10 PM IST): use Nova Lite as `TEXT_MODEL_ID` now; switch to Haiku when the support case is resolved.
 - Fallback if no LLM by Dec 18, 6 PM IST (or by Dec 19 morning at the latest): Transcribe -> rule-based parser (Tamil/Telugu/Hindi item word list + number after the rupee sign) -> confirm-and-edit screen. Keep `TEXT_MODEL_ID` / `VISION_MODEL_ID` as env vars so Bedrock can be added back.
 - Test bucket `mandipulse-test-539883645698` (Sydney) exists. DELETE it once testing is done.
+
+### Next for Member A (start of Part 1)
+Finish the open setup items above, then do Part 1 step 2 yourself, because B and C build on it:
+1. ~~Create `member-b` / `member-c`~~ (done). Invite them on GitHub if not done, send the 12.2 handover message.
+2. (Optional) Hindi Transcribe test, then delete the test bucket.
+3. Check laptop tools: `git --version`, `python --version`, `aws --version`, `sam --version`, `aws sts get-caller-identity`.
+4. **Part 1 step 2:** `template.yaml` (SAM) with the DynamoDB table `MandiPulse`, the S3 bucket (CORS), the HTTP API, a first `getBoard` Lambda, and `TEXT_MODEL_ID=amazon.nova-lite-v1:0` as an env var. `sam build && sam deploy --guided` (stack `mandipulse`, region `ap-southeast-2`). Done when `GET /board/demo` returns JSON from the live API URL.
+5. Hand over: you commit + push step 2, then the next person pulls, does step 3, and commits + pushes it themselves. One step at a time, no parallel work.
+
