@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# AWS SAM
+.aws-sam/
+samconfig.toml.bak
+
+# Secrets and data
+.env
+*.pem
+*.csv
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+node_modules/

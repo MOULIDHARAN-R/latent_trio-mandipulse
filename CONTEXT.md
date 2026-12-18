@@ -1,0 +1,601 @@
+# MandiPulse — Project Context
+
+> Context file for the team and any AI coding assistant working on this repo.
+> Read this fully before writing code. If something here conflicts with a later
+> decision, update this file first.
+
+---
+
+## 0. Hackathon facts (do not break these)
+
+- **Team:** Latent Squad
+- **Event:** AWS Winter Hacks (WeMakeDevs × AWS Builder Center), Dec 17–20, 2026.
+- **Deadline:** midnight IST, Sun Dec 20. **Our internal deadline is 8:00 PM Dec 20.**
+- **Theme:** winter / festive season. Our winter angle is **fog + cold-wave supply shocks and spoilage at weekly markets**.
+- **What gets submitted (one per team):**
+  1. Public GitHub repo
+  2. Demo video **≤ 3 min** on YouTube (public or unlisted, test in incognito)
+  3. Short writeup: problem → what we built → **where AWS fits** → AI coding tools we used
+- **Judging:** Idea & impact · Built on AWS · Design & usability · Execution · Demo video.
+  "One feature that runs beats five that almost do."
+- **Judges only see the video + repo + writeup.** If a feature or AWS service is not *shown in the video*, it doesn't count.
+- **Originality:** all code written after Dec 17, 8 AM. Commit often. Credit every third-party asset/library.
+- **Never commit AWS keys.** Use `.gitignore`, env vars, IAM roles.
+
+---
+
+## 1. One-line pitch
+
+**MandiPulse lets a weekly-market vendor speak a price in their own language and turns it into a live, fog-aware fair-price board that shoppers open by scanning a QR code at the market gate, with AI freshness and expiry badges and an evening clearance alert so less food gets thrown away.**
+
+### Personas (use them in the video)
+- **Selvi**, a vegetable vendor at a Sunday sandhai near Madurai. She can't type with one hand while weighing, and she speaks Tamil.
+- **Arjun**, a shopper and hostel mess manager, who wants a fair price and fresh stock and buys in bulk in the evening.
+
+### The winter problem (keep it to these 3 points)
+1. **Morning:** fog delays wholesale trucks, so early produce is scarce, but vendors don't know and price at yesterday's rates.
+2. **Afternoon:** the delayed trucks arrive together, supply floods in, prices crash, and produce wilts in the cold and dew.
+3. **Trust:** shoppers can't verify fair prices, freshness or expiry dates at informal markets.
+
+> ⚠️ Don't use made-up statistics (like "10–18% revenue loss") as facts. Either cite a real source or call them "our estimate".
+
+---
+
+## 2. Scope: what we build vs. what we skip
+
+| Priority | Feature | Status |
+|---|---|---|
+| **P0 (must)** | Voice price entry (Transcribe → Bedrock extraction → confirm card) | Part 1 |
+| **P0** | Fair-price band per item (IQR outlier filter) | Part 1 |
+| **P0** | Public QR price board (auto-refresh) | Part 1 |
+| **P0** | Fog-aware pricing alert (Open-Meteo visibility → multiplier + banner) | Part 2 |
+| **P1 (should)** | Freshness badge (photo → Bedrock vision) | Part 2 |
+| **P1** | Packaged-goods expiry check (label photo → Bedrock vision reads MFG/EXP) | Part 2 |
+| **P2 (nice)** | 4 PM Flash Clearance (EventBridge → board banner + SNS email) | Part 3 |
+| ❌ Cut | Rekognition (no built-in produce-freshness grading; Custom Labels needs training) | — |
+| ❌ Cut | Geo-fenced 3 km SMS (SNS has no geofencing; SMS to India needs DLT registration) | — |
+| ❌ Cut | Auto language detection (the vendor picks a language once; more reliable) | — |
+| Optional | Textract for expiry OCR (Textract doesn't read Indian scripts; Bedrock vision handles both jobs in one call) | Only if time |
+
+**Rule:** after each part, the app must be demo-able and deployed. Never break `main`.
+
+---
+
+## 3. Architecture
+
+```
+ Vendor phone (Amplify web app)                    Shopper phone (QR → board page)
+        │  record audio / photo                               │  GET every 20s
+        ▼                                                     ▼
+  API Gateway (HTTP API) ──────────────────────────────► Lambda: getBoard
+        │
+        ├─► Lambda: getUploadUrl ──► S3 (audio/, images/)  [presigned PUT]
+        ├─► Lambda: startVoice ───► Amazon Transcribe (batch job, ta-IN / hi-IN / te-IN / en-IN)
+        ├─► Lambda: getVoice ─────► reads transcript ─► Amazon Bedrock (text) → {item, qty, unit, price}
+        ├─► Lambda: submitPrice ──► DynamoDB (PRICE row) ─► recompute BAND (IQR + fog multiplier)
+        ├─► Lambda: inspect ──────► Amazon Bedrock (vision) → freshness / expiry badge
+        └─► Lambda: clearance ────► DynamoDB + SNS
+
+  EventBridge Scheduler
+        ├─ every 15 min ─► Lambda: refreshFog ─► Open-Meteo API (visibility on feeder routes) ─► DynamoDB ALERT
+        └─ 16:00 IST ────► Lambda: startClearance ─► sets CLEARANCE mode + SNS notify subscribers
+```
+
+**AWS services (all of them should appear in the video):**
+Amplify Hosting · API Gateway · Lambda (Python 3.12, boto3) · S3 · DynamoDB · Transcribe · Bedrock · EventBridge Scheduler · SNS · **SAM CLI** for infrastructure as code (an AWS open-source tool, which is a bonus) · CloudWatch Logs.
+
+**Region:** `ap-southeast-2` (**Sydney**) for everything. The account started on the Free plan (locked to Sydney), and on Dec 18 we **upgraded to the Paid plan** because the Free plan blocked Transcribe and Bedrock. Remaining credits still apply, and a **$20/month hard spend limit** is set. We stay in Sydney anyway, since everything is already tested there. Always check that the URL contains `ap-southeast-2` (this console version has no region menu on some pages).
+
+**Bedrock models (set by environment variables, so we can change them without touching code):**
+
+| Job | Variable | Model | Price per 1M tokens (in / out) |
+|---|---|---|---|
+| Voice transcript to price (text) | `TEXT_MODEL_ID` | **Claude Haiku 5.5** (`anthropic.claude-haiku-5-5`) | $0.11 / $0.55 |
+| Photos: freshness + expiry (vision) | `VISION_MODEL_ID` | **Claude Sonnet 5.5** | $2.20 / $11.00 |
+
+- Models are called through **cross-region inference (Geo)**; In-Region is not offered in Sydney. In code, use the **inference profile ID** the Bedrock console shows after selecting Geo (record it in the Setup results table; don't guess it).
+- Neither model accepts audio. That is why Transcribe turns speech into text first; the models only see text or images.
+- Haiku 5.5 also reads images. If it reads our test packet labels as well as Sonnet, set `VISION_MODEL_ID` to Haiku and save credits (Sonnet is 20x the price).
+- Do not use Opus, Kimi or other models: they cost more and add nothing we need. Change models only before the Saturday night feature freeze.
+
+### Key facts we checked
+- **Transcribe:** Tamil (`ta-IN`) and Telugu (`te-IN`) are **batch only**. Hindi (`hi-IN`) supports batch and streaming. → **Use batch jobs for every language** (one code path) and show a "Processing… ~10–20 s" state in the UI.
+- Transcribe accepts **WebM/Ogg** audio, so the browser's `MediaRecorder` output can be uploaded as is.
+- **Polly** only speaks Hindi and Indian English, so don't plan voice replies in Tamil.
+- **Textract** doesn't read Indian scripts. Bedrock vision reads printed dates and judges produce in one call.
+
+---
+
+## 4. Data model: DynamoDB single table `MandiPulse`
+
+`PK` / `SK` are strings. Partition = one market on one day.
+
+| Entity | PK | SK | Attributes |
+|---|---|---|---|
+| Market meta | `MARKET#<marketId>` | `META` | name, lat, lon, feederPoints `[{name, lat, lon}]` |
+| Price entry | `MKT#<marketId>#<yyyy-mm-dd>` | `PRICE#<item>#<isoTs>#<stallId>` | item, qty, unit, price, stallId, lang, transcript |
+| Price band | `MKT#<marketId>#<date>` | `BAND#<item>` | low, high, median, n, fogApplied, updatedAt |
+| Badge | `MKT#<marketId>#<date>` | `BADGE#<stallId>#<item>` | mode (produce/packaged), grade, label, bestWithinHrs, mfgDate, expDate, nearExpiry, imageKey |
+| Fog alert | `MKT#<marketId>#<date>` | `ALERT#FOG` | minVisibilityM, worstPoint, multiplier, active, message, checkedAt |
+| Mode | `MKT#<marketId>#<date>` | `MODE` | mode: `NORMAL` / `CLEARANCE` |
+| Flash crate | `MKT#<marketId>#<date>` | `CLEAR#<stallId>#<item>` | qty, unit, price, discountPct, badge |
+| Subscriber | `MARKET#<marketId>` | `SUB#<email>` | email, createdAt |
+
+Item names are normalized to lowercase English (`tomato`, `onion`, `spinach`…). Bedrock does the mapping (for example "thakkali" → `tomato`).
+
+**Seed data:** `scripts/seed.py` creates 1 demo market ("Thiruparankundram Sunday Sandhai", Madurai) with 3 feeder points on highways and about 6 stalls × 5 items of prices, so the board and IQR work from the first second of the demo.
+
+---
+
+## 5. API contract (HTTP API, JSON, CORS enabled)
+
+| Method | Path | Body / Query | Returns |
+|---|---|---|---|
+| POST | `/upload-url` | `{kind: "audio"\|"image", contentType}` | `{url, key}` (presigned S3 PUT, 5 min) |
+| POST | `/voice` | `{marketId, stallId, lang, audioKey}` | `{jobId}` |
+| GET | `/voice/{jobId}` | — | `{status: "IN_PROGRESS"\|"COMPLETED"\|"FAILED", transcript?, extracted?: {item, qty, unit, price}}` |
+| POST | `/prices` | `{marketId, stallId, item, qty, unit, price, lang, transcript}` | `{band}` (updated band for that item) |
+| GET | `/board/{marketId}` | — | `{market, mode, fog, items:[{item, low, high, median, n, fogApplied}], badges:[…], clearance:[…], updatedAt}` |
+| POST | `/inspect` | `{marketId, stallId, item, imageKey, mode: "produce"\|"packaged"}` | `{badge}` |
+| POST | `/clearance` | `{marketId, stallId, item, qty, unit, price, discountPct}` | `{ok}` |
+| POST | `/subscribe` | `{marketId, email}` | `{ok}` (SNS email subscription with a filter policy on marketId) |
+
+The vendor always sees a **confirm card** before a price is saved, because voice output can be wrong. There's also a typed fallback form.
+
+---
+
+## 6. Core logic
+
+### 6.1 Fair-price band (`pricing.py`)
+```
+entries = PRICE rows for (market, today, item) from the last 60 minutes
+         (if fewer than 3, widen the window to the whole day)
+prices  = [e.price for e in entries]
+if len(prices) >= 4:
+    q1, q3 = percentile(prices, 25), percentile(prices, 75)
+    iqr = q3 - q1
+    kept = [p for p in prices if q1 - 1.5*iqr <= p <= q3 + 1.5*iqr]
+else:
+    kept = prices
+median = median(kept)
+low, high = percentile(kept, 25), percentile(kept, 75)
+if high - low < 0.06*median:          # too narrow → ±5% band
+    low, high = median*0.95, median*1.05
+high = high * fog.multiplier           # fog widens only the upper bound
+round both to the nearest ₹1
+```
+Show **n** (number of stalls reporting) on the board for transparency.
+
+### 6.2 Fog engine (`fog.py`)
+- Open-Meteo (free, no key): `https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&hourly=visibility,temperature_2m&forecast_hours=6&timezone=Asia/Kolkata`
+- Take the **minimum visibility over the next 3 hours** across all feeder points.
+
+| Min visibility | Multiplier | Banner |
+|---|---|---|
+| < 200 m | 1.15 | "🌫️ Dense fog on <route>: trucks likely delayed 2–4 h. Early-morning prices may run higher." |
+| 200–1000 m | 1.07 | "Moderate fog on <route>: possible delays." |
+| > 1000 m | 1.00 | none |
+
+- Also store the temperature. If it's below 10 °C, add a "Cold wave: leafy greens wilt faster, buy for same-day use" hint.
+- **Demo override:** `?simulateFog=150` on the admin endpoint (or an env flag) forces a fog scenario. The video must say on screen that it's **"simulated fog for demo"**. Be honest about this.
+- Write the banner text in plain language. Call the multiplier a **transparent heuristic**, not a prediction model.
+
+### 6.3 Bedrock prompts (`prompts.py`)
+Models: `TEXT_MODEL_ID` = **Claude Haiku 5.5** (voice text), `VISION_MODEL_ID` = **Claude Sonnet 5.5** (photos), both enabled in our account (see section 3). Call them through the `converse` API (photos as an image block), **force JSON output**, cap the output length, and keep test photos small to protect credits.
+
+**Price extraction (text):**
+```
+You extract a market price from a vendor's spoken sentence. The text may be
+Tamil, Hindi, Telugu, English or code-mixed, and may contain ASR errors.
+Return ONLY JSON: {"item": "<lowercase English produce name>",
+"qty": <number|null>, "unit": "kg|g|piece|bunch|dozen|litre|packet",
+"price": <number, rupees per unit>, "confidence": 0-1}
+If the price is "X for Y kg", convert to per-unit price.
+Transcript: """{transcript}"""
+```
+
+**Produce freshness (vision):**
+```
+You grade loose produce in a market crate photo. Judge only what is visible:
+sheen, bruising, wilting, dark spots, mould. Return ONLY JSON:
+{"item": "...", "grade": "A|B|C", "label": "short shopper-facing label",
+"bestWithinHrs": <int>, "reasons": ["..."], "confidence": 0-1}
+Be conservative. If unsure, lower the grade and the confidence.
+```
+
+**Packaged expiry (vision):**
+```
+Read the printed manufacturing and expiry/best-before info on this package
+label. Return ONLY JSON: {"product": "...", "mfgDate": "YYYY-MM-DD|null",
+"expDate": "YYYY-MM-DD|null", "bestBeforeMonths": <int|null>,
+"rawText": "...", "confidence": 0-1}
+If only "best before N months from mfg" is printed, compute expDate.
+```
+Lambda then sets `nearExpiry = expDate - today <= 2 days` and `expired = expDate < today`. **Expired items show a red "Do not sell" badge** and never appear in clearance.
+
+Disclaimer under every badge: *"AI-assisted visual check, not a lab test."*
+
+---
+
+## 7. Frontend (vanilla HTML/CSS/JS on Amplify)
+
+- `index.html`: landing page with a short pitch, links and the QR code for the demo market.
+- `vendor.html`: pick a language once (stored in localStorage) → **one big mic button** → "Processing…" → confirm card (item / qty / price, editable) → Save. There's also a "📷 Check freshness" / "📦 Scan expiry" button and, after 4 PM, a "⚡ Flash clear" button.
+- `board.html?market=<id>`: big, high-contrast list: item · ₹low–₹high/kg · n stalls · badges. It has a fog/cold banner at the top, a clearance section in CLEARANCE mode, and auto-refreshes every 20 s with an "updated 12 s ago" label.
+- Mobile-first, touch targets ≥ 48 px, works on slow 3G (no heavy frameworks), with labels in English and the vendor's language for key buttons.
+- The QR code is generated once (any QR library or a static PNG) and committed as `assets/qr-demo.png`.
+
+---
+
+## 8. Repo layout
+
+```
+mandipulse/
+├── README.md               # pitch, screenshots, live link, architecture diagram, setup
+├── CONTEXT.md              # this file
+├── template.yaml           # SAM: API, Lambdas, DynamoDB, S3, EventBridge schedules, SNS topic
+├── backend/
+│   ├── handlers/           # one file per Lambda
+│   ├── lib/                # pricing.py, fog.py, prompts.py, bedrock.py, db.py
+│   └── requirements.txt
+├── frontend/               # index.html, vendor.html, board.html, css/, js/, assets/
+├── scripts/seed.py
+└── docs/architecture.png
+```
+
+---
+
+## 9. Build plan: 3 parts, done one after another
+
+Member A does the full setup, then B and C join (see section 12). After that, all three of us focus on the same part at a time. Each part ends with a **checkpoint**: deployed, committed, and a 30-second screen recording saved as backup footage.
+
+### PART 1: Core loop (Fri Dec 18, 3 PM → Sat Dec 19, ~10 AM)
+**Goal:** speak a price → it shows up on the public board.
+1. Repo + `.gitignore` + this file committed. AWS account, billing alert, region `ap-southeast-2`. Check Bedrock model access (Haiku 5.5 + Sonnet 5.5).
+2. `sam init` → `template.yaml` with a DynamoDB table, S3 bucket (CORS), HTTP API and the first Lambdas.
+3. `/upload-url`, `/voice`, `/voice/{jobId}` (Transcribe batch + Bedrock extraction).
+4. `/prices` + `pricing.py` (IQR band) + `/board/{marketId}`.
+5. `seed.py` with demo market data.
+6. `vendor.html` (mic → confirm → save) and `board.html` (auto-refresh).
+7. Deploy the frontend to Amplify and backend with `sam deploy`. Test on a real phone in Tamil and Hindi.
+
+✅ **Done when:** on a phone, saying "thakkali kilo muppadhu rooba" updates tomato's band on the board within about 30 s, using the live Amplify URL.
+
+### PART 2: Winter intelligence + trust (Sat Dec 19, 10 AM → ~11 PM)
+**Goal:** this is what makes it winter-specific and trustworthy.
+1. `fog.py` + `refreshFog` Lambda + EventBridge 15-min schedule + fog banner on the board + multiplier in the band. Add the demo-override flag.
+2. Cold-wave hint from the temperature.
+3. `/inspect` with produce mode (Bedrock vision) → badge on the board.
+4. `/inspect` with packaged mode → MFG/EXP → near-expiry and expired badges.
+5. UI polish pass: ask someone outside the team to use the vendor page without help and fix whatever confuses them.
+6. **Feature freeze at 11 PM.**
+
+✅ **Done when:** the board shows a fog banner with a widened tomato upper band, a freshness badge on one stall and a near-expiry badge on one packet.
+
+### PART 3: Clearance, polish, submission (Sun Dec 20, 9 AM → 8 PM)
+**Goal:** finish and ship. No new risky features.
+1. *(Only if Parts 1–2 are solid)* `startClearance` at 16:00 IST via EventBridge + `/clearance` + clearance section on the board + `/subscribe` SNS email. Keep a manual "start clearance now" admin switch for the demo.
+2. Architecture diagram (`docs/architecture.png`).
+3. README: pitch, screenshots, live link, diagram, AWS services table, setup steps, credits.
+4. Record the video (script below), upload to YouTube as unlisted and test in incognito.
+5. Writeup and the submission form. **Submit by 8 PM.** One person submits; the others double-check the links.
+
+✅ **Done when:** the form is submitted, and the video and repo links open in an incognito window.
+
+---
+
+## 10. Demo video script (≤ 3:00)
+
+| Time | Shot |
+|---|---|
+| 0:00–0:20 | Hook: "Every winter, fog on Tamil Nadu's highways…" Selvi at 5 AM, unaware trucks are stuck. |
+| 0:20–0:35 | MandiPulse in one line + the 3 problems it solves. |
+| 0:35–1:20 | **Vendor:** pick Tamil → speak the price → confirm card → saved. (Say: *Amazon Transcribe + Bedrock*.) |
+| 1:20–1:50 | **Shopper:** scan the QR → live board → **fog banner** (simulated fog, labeled) → widened band. (Say: *EventBridge + Lambda + Open-Meteo*.) |
+| 1:50–2:20 | **Trust:** photo of a crate → freshness badge; packet label → near-expiry badge. (Say: *Bedrock vision*.) |
+| 2:20–2:40 | 4 PM clearance → banner + email alert. (Say: *EventBridge + SNS*.) |
+| 2:40–2:55 | Architecture diagram + a quick flash of the AWS console (DynamoDB items, CloudWatch logs). |
+| 2:55–3:00 | Impact + "Built on AWS" closing card. |
+
+Record with captions on, Tamil speech subtitled in English, and phone screen recordings rather than emulators.
+
+---
+
+## 11. Submission checklist
+- [ ] Repo is public, README complete, no secrets in history
+- [ ] Commit history spans Dec 17–20 only
+- [ ] Live Amplify URL works on mobile data
+- [ ] Video ≤ 3:00, unlisted, plays in incognito, shows AWS clearly
+- [ ] Writeup: problem, solution, AWS services and why, AI coding tools used, credits
+- [ ] Every member has a verified student status on AWS Builder Center
+- [ ] Submitted on the official form before 8 PM IST Dec 20
+- [ ] After submitting, tear down nothing until judging is over (keep the live link up)
+
+---
+
+## 12. Setup (Member A first, then B and C join)
+
+> Member A does the full setup (12.1), hands over (12.2), then Members B and C join (12.3).
+> Target: setup done by about 5:00 PM, Fri Dec 18, then Part 1 coding starts.
+
+**Rules for everyone**
+- Never paste passwords, access keys or secret keys into Claude, GitHub or the team group. Send logins one-to-one.
+- Starting a new Claude chat? Attach `CONTEXT.md` first. Chats on different devices can't see each other.
+
+---
+
+### 12.1 Member A: full setup (about 1.5 hours)
+
+#### A1. Create the AWS account
+1. Go to **aws.amazon.com**, then **Create an AWS account** (Free Tier).
+2. Card verification: an Indian debit or credit card with online transactions enabled. A small amount (about ₹2) is charged and refunded.
+3. Choose the **Basic support (free)** plan.
+4. Log in as root, then go to **Account name (top right) → Security credentials → Assign MFA** (authenticator app).
+5. Never create access keys for root.
+
+#### A2. Create IAM users (3 users, one for each of us)
+Our account was created through a Builder ID, so the **"Provide user access to the AWS Management Console" checkbox is missing** and AWS says IAM users are meant for programmatic (CLI) access. Humans can use the console through the **team page** link on the IAM users screen. What we do:
+1. Go to **IAM → Users → Create user**. Do this 3 times: `member-a`, `member-b`, `member-c`.
+2. Permissions: **Attach policies directly → `AdministratorAccess`**.
+3. On each user: **Security credentials → Create access key → Command Line Interface (CLI)**. An access key has **two parts** (Access key ID + Secret access key); the secret is shown **once**. Never paste it into chat, GitHub or the group.
+4. Member A uses the console with their Builder ID. For B and C, try the **team page** link in the yellow banner on the IAM users screen (invite by email, they sign in with their own Builder IDs). Backup: B and C work from the terminal with their own CLI keys, and use the console on A's screen when needed.
+5. Each person runs `aws configure` with **their own** key. Never share one key.
+
+#### A3. Budget alert
+1. Go to **Billing and Cost Management → Budgets → Create budget → Use a template**.
+2. Choose **Zero spend budget** (or a monthly cost budget of $5).
+3. Add your email now (and B's and C's later). Start it from the **Explore AWS** widget ("Earn AWS credits") to earn $20.
+
+#### A3b. Credits
+New accounts get **$100** on sign-up (valid 1 year). Up to **$100 more** ($20 each) comes from 5 Explore AWS activities: Budget, Bedrock playground, Lambda web app (all worth doing), plus EC2 and RDS (optional; delete what you launch right away). A student account does not get extra credits automatically. The **Redeem credit** button is only for promo codes (e.g. from the WeMakeDevs credits form).
+
+#### A4. Region
+- Top right: **Asia Pacific (Sydney) `ap-southeast-2`**. Check this every time before you create anything.
+
+#### A5. GitHub repo
+1. On GitHub, go to **New repository**: name `mandipulse`, **Public**, description `Voice-first, fog-aware fair-price board for weekly markets. Built on AWS for AWS Winter Hacks 2026.` Leave README, .gitignore and license **unticked** (we add our own in A10).
+2. **Settings → Collaborators → Add people** → add B and C. They must accept the email invite.
+
+#### A6. Bedrock model access (most important)
+1. Open the console with the URL containing `ap-southeast-2` (e.g. `https://ap-southeast-2.console.aws.amazon.com/bedrock-runtime/home?region=ap-southeast-2`). If a "Region unavailable" box appears, click **Return to Asia Pacific (Sydney)**. Do **not** activate advanced features.
+2. Left menu → **Models** → search **Claude**. Open **Claude Haiku 5.5** (use 4.5 only if 5.5 isn't listed or errors). Keep **inference routing = Geo**.
+3. If it asks for **use case details**, fill in the form:
+   - Use case: *"Student hackathon project (AWS Winter Hacks). Extract structured price data from market vendors' speech and read produce/packaging photos."*
+   - Website: the repo URL (or `https://github.com/<username>` until the repo exists).
+4. **Haiku text test** (open in workbench):
+   `Extract JSON {item, qty, unit, price} from: "thakkali 50 kilo, kilo muppadhu rooba"` → tomato, 50, kg, 30.
+5. **Photo test on both models** (same packet label photo, Haiku 5.5 then Sonnet 5.5):
+   `Read the printed MFG and EXP dates. Return ONLY JSON: {"mfgDate":"YYYY-MM-DD|null","expDate":"YYYY-MM-DD|null","rawText":"..."}`
+   Keep the cheaper model if it reads the dates correctly and says `null` instead of guessing.
+6. Start the first test from the **Explore AWS** widget (Console Home, filter "Earn AWS credits") so it counts for the $20 Bedrock credit.
+7. **Write down the model names and the inference profile IDs** (Geo) that work, and fill in the Setup results table.
+
+#### A7. Transcribe test
+1. Record a 5–10 s Tamil voice note on your phone, e.g. *"thakkali kilo muppadhu rooba"*, plus one in Hindi.
+2. Go to **S3 → Create bucket** `mandipulse-test-<random>` (Sydney) and upload both clips.
+3. Go to **Amazon Transcribe → Transcription jobs → Create job** → language **Tamil (ta-IN)** → input is the S3 file → Create. Wait about 30 s and read the transcript.
+4. Repeat with **Hindi (hi-IN)**.
+5. Note the quality: OK, bad, or unusable.
+6. **Delete the test bucket.** SAM will create the real one later.
+
+#### A8. Fog data source test (Open-Meteo, free, no key)
+Open this in a browser:
+```
+https://api.open-meteo.com/v1/forecast?latitude=9.93&longitude=78.12&hourly=visibility,temperature_2m&forecast_hours=6&timezone=Asia/Kolkata
+```
+Check that `hourly.visibility` (metres) and `hourly.temperature_2m` come back.
+
+#### A9. Your laptop
+| Tool | Windows | macOS |
+|---|---|---|
+| Git | git-scm.com installer | `brew install git` |
+| Python 3.12 | python.org installer (**tick "Add to PATH"**) | `brew install python@3.12` |
+| AWS CLI v2 | MSI from the AWS CLI docs | `.pkg` from the AWS CLI docs |
+| AWS SAM CLI | MSI from "Installing the AWS SAM CLI" in the AWS docs | `brew install aws-sam-cli` |
+| Editor | VS Code | VS Code |
+
+(Linux: `apt` for git and python, and the zip installers from the AWS docs for the CLI and SAM. Docker isn't needed.)
+
+Create **your** access key: go to **IAM → Users → member-a → Security credentials → Create access key → Command Line Interface (CLI)**. Copy both keys; the secret is shown only once.
+
+```bash
+aws configure
+# Access Key ID / Secret: yours   Region: ap-southeast-2   Output: json
+
+git --version && python --version && aws --version && sam --version
+aws sts get-caller-identity     # must show member-a, NOT root
+```
+
+#### A10. Repo files and first commit
+```bash
+git clone https://github.com/<you>/mandipulse.git
+cd mandipulse
+git config user.name "Your Name"
+git config user.email "your-github-email"
+
+mkdir -p backend/handlers backend/lib frontend/css frontend/js frontend/assets scripts docs
+touch backend/handlers/.gitkeep backend/lib/.gitkeep frontend/css/.gitkeep frontend/js/.gitkeep frontend/assets/.gitkeep scripts/.gitkeep docs/.gitkeep
+# copy CONTEXT.md into this folder
+```
+
+Create `.gitignore` (or add to it, if GitHub made one) with these lines:
+```
+# MandiPulse
+.aws-sam/
+.env
+*.pem
+*.csv
+.DS_Store
+node_modules/
+```
+
+Create `README.md` with:
+```markdown
+# MandiPulse 🌫️🥬
+Voice-first, fog-aware fair-price board for India's weekly markets.
+Built by **Team Latent Squad** for AWS Winter Hacks 2026.
+
+See `CONTEXT.md` for the plan and setup.
+```
+
+```bash
+git add .
+git commit -m "chore: initialize MandiPulse repo with project context, README and gitignore"
+git push origin main
+```
+
+#### A11. Member A checklist
+- [ ] AWS account created, root MFA on
+- [ ] 3 IAM users created (`member-a/b/c`) with AdministratorAccess; each has their own CLI key; `member-a` configured on the laptop
+- [ ] Budget alert on, region set to Sydney
+- [ ] Repo public, B and C invited
+- [ ] Bedrock text and image tests pass (model ID and region noted)
+- [ ] Transcribe Tamil and Hindi tests done; test bucket deleted
+- [ ] Open-Meteo works
+- [ ] Laptop tools installed; `get-caller-identity` shows `member-a`
+- [ ] First commit pushed
+
+---
+
+### 12.2 Handover: A → B and C
+
+Send **each** person a **private** message (not the group) with:
+
+```
+Hi! Setup is done. Your details:
+
+AWS console: <team-page invite email, or "use my screen / terminal only">
+IAM user name: member-b  (create your own CLI access key: IAM -> Users -> member-b -> Security credentials)
+(Never send passwords or access keys in chat. Each person creates their own key.)
+
+GitHub repo: https://github.com/<member-a>/mandipulse
+-> Accept the collaborator invite in your email first.
+
+Region: ap-southeast-2 (Sydney)
+Bedrock models: Haiku 5.5 (text) + Sonnet 5.5 (photos), Geo inference profile IDs: <ids>
+Transcribe quality: Tamil <OK/bad>, Hindi <OK/bad>
+
+Follow section 12.3 of CONTEXT.md in the repo. Message me when you see ✅.
+```
+
+Then post the non-secret details (repo URL, region, model ID, Transcribe result) in the **team group** too, and add them to the **"Setup results"** table at the end of CONTEXT.md. Commit that change.
+
+---
+
+### 12.3 Members B and C: joining (about 30 min each)
+
+You don't create anything in AWS. You only connect to what A set up.
+
+#### B1. Accept and log in
+1. **GitHub:** open the invite email from GitHub → **Accept invitation**.
+2. **AWS:** accept the team-page invite A sent (sign in with your own Builder ID). If A used the terminal-only backup, skip this and go to B4 (create your own CLI access key for your IAM user).
+3. Top right: check the region is **Asia Pacific (Sydney)**.
+4. Set up **MFA** for your own user: **IAM → Users → your name → Security credentials → Assign MFA**.
+
+#### B2. Look around (5 min, helps a lot later)
+Open each of these once so you know where things are:
+- **Lambda**, **API Gateway**, **DynamoDB**, **S3** (empty for now; SAM will create things here)
+- **Bedrock → Playground**: try the same text test A did
+- **CloudWatch → Log groups**: this is where you'll see errors from our Lambdas
+- **Amplify**: this is where the website will be hosted
+
+#### B3. Install tools on your laptop
+Same table as **A9** in 12.1: Git, Python 3.12, AWS CLI v2, AWS SAM CLI, VS Code.
+
+#### B4. Create your own access key
+1. Logged in as **your** user: go to **IAM → Users → your name → Security credentials → Create access key**.
+2. Use case: **Command Line Interface (CLI)** → tick the confirmation → Create.
+3. Copy the **Access key ID** and **Secret access key**. The secret is shown only once. **Never share it.**
+
+#### B5. Connect your laptop
+```bash
+aws configure
+# AWS Access Key ID:     <yours>
+# AWS Secret Access Key: <yours>
+# Default region name:   ap-southeast-2
+# Default output format: json
+```
+
+#### B6. Get the repo
+```bash
+git clone https://github.com/<member-a>/mandipulse.git
+cd mandipulse
+git config user.name "Your Name"
+git config user.email "your-github-email"
+```
+
+#### B7. Check everything
+```bash
+git --version
+python --version          # 3.12.x  (mac/linux: python3)
+aws --version
+sam --version
+aws sts get-caller-identity   # must show YOUR username (member-b / member-c)
+```
+
+#### B8. Prove git works (one tiny commit each)
+Add your name to the README under a **Team** heading:
+```markdown
+## Team
+- <Member A name>
+- <Your name>
+```
+```bash
+git pull --rebase
+git add README.md
+git commit -m "docs: add <your name> to team list"
+git push origin main
+```
+If the push is rejected, run `git pull --rebase` and push again.
+
+#### B9. Member B / C checklist
+- [ ] GitHub invite accepted
+- [ ] Logged in to AWS with my own user, new password set, MFA on, region Sydney
+- [ ] Tools installed, all 5 check commands work
+- [ ] `aws sts get-caller-identity` shows my own username
+- [ ] Repo cloned and my README commit pushed
+- [ ] Student status verified on AWS Builder Center
+
+Post ✅ in the group when done.
+
+---
+
+### Team git rules (everyone)
+- Run `git pull --rebase` **before you start** and **before every push**.
+- Make small commits often: `feat:`, `fix:`, `chore:`, `docs:`.
+- Say in the group which file you're editing. Don't edit the same file at the same time.
+- Never commit keys, passwords, `.env` or `.csv` files.
+
+### Common problems
+| Problem | Fix |
+|---|---|
+| `aws` / `sam` not found after installing | Close and reopen the terminal (Windows: restart VS Code) |
+| `get-caller-identity` shows root | Wrong keys. Delete root keys and create keys for your IAM user |
+| Bedrock "access denied" | Form not submitted or wrong region. Use the model ID and region from the Setup results |
+| Transcribe job fails | Convert the audio to mp3 or wav; keep the bucket and job in the same region |
+| Card verification fails | Try another card with online or international transactions enabled |
+| GitHub push rejected | `git pull --rebase`, then push again |
+| Can't see the repo | Accept the collaborator invite email first |
+
+---
+
+### Setup results (Member A fills this in after 12.1)
+
+| Item | Value |
+|---|---|
+| AWS region | ap-southeast-2 (Sydney). Account upgraded to PAID plan on Dec 18 (Free plan blocked Transcribe and Bedrock); $140 credits still apply; $20 monthly hard spend limit set |
+| Text model (Haiku 5.5) ID | anthropic.claude-haiku-5-5 |
+| Text model inference profile ID (Geo) | au.anthropic.claude-haiku-5-5 (shown by the console for Sydney) |
+| Vision model (Sonnet 5.5) ID / profile ID | |
+| Haiku vs Sonnet photo test result | |
+| Transcribe Tamil quality (Sydney) | Works (ta-IN, batch). Output is Tamil script with digits and the rupee sign, e.g. `தக்காளி கிலோ ₹99.` Heard item and unit correctly. Misheard price: said 9, got 99. So a confirm-and-edit screen and a fair-price-band warning are mandatory |
+| Transcribe Hindi quality (Sydney) | |
+| Repo URL | https://github.com/MOULIDHARAN-R/latent_trio-mandipulse |
+| Open-Meteo works? | |
+
+### Status log (Dec 18, evening)
+- Free plan blocked Transcribe ("available on a paid plan") and, we believe, Bedrock. We upgraded to Paid on Dec 18 17:27 IST. Remaining credits carry over (AWS FAQ). Hard spend limit $20/month set; email alerts at 50/75/90%.
+- Bedrock: before the upgrade every model returned `400 Operation not allowed`. After the upgrade, Claude Haiku 5.5 returns `AccessDeniedException ... not available for this account`. The Anthropic use-case form was submitted at about 17:45 IST. Still denied right after. Expect 10-30 min delay; AWS support case #179759329300320 (Bedrock Allowlisting) is open.
+- Nova Lite not yet confirmed working.
+- Fallback if no LLM by Dec 18, 6 PM IST (or by Dec 19 morning at the latest): Transcribe -> rule-based parser (Tamil/Telugu/Hindi item word list + number after the rupee sign) -> confirm-and-edit screen. Keep `TEXT_MODEL_ID` / `VISION_MODEL_ID` as env vars so Bedrock can be added back.
+- Test bucket `mandipulse-test-539883645698` (Sydney) exists. DELETE it once testing is done.
