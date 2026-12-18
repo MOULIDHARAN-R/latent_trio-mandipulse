@@ -1,0 +1,93 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: MandiPulse - voice-first, fog-aware fair-price board (AWS Winter Hacks 2026)
+
+Parameters:
+  TextModelId:
+    Type: String
+    Default: amazon.nova-lite-v1:0
+    Description: Bedrock model for voice-text extraction (switch to au.anthropic.claude-haiku-5-5 when access is granted)
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    MemorySize: 256
+    CodeUri: backend/
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref MandiPulseTable
+        BUCKET_NAME: !Ref MediaBucket
+        TEXT_MODEL_ID: !Ref TextModelId
+
+Resources:
+  # ---------- Data ----------
+  MandiPulseTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: MandiPulse
+      BillingMode: PAY_PER_REQUEST   # on-demand: no provisioned cost
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [PUT, GET]
+            AllowedOrigins: ["*"]
+            AllowedHeaders: ["*"]
+            MaxAge: 3000
+      LifecycleConfiguration:
+        Rules:
+          - Id: delete-old-uploads
+            Status: Enabled
+            ExpirationInDays: 7
+
+  # ---------- API ----------
+  MandiPulseApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: ["content-type"]
+
+  # ---------- Lambdas ----------
+  GetBoardFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.get_board.handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref MandiPulseTable
+      Events:
+        GetBoard:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MandiPulseApi
+            Path: /board/{marketId}
+            Method: GET
+
+Outputs:
+  ApiUrl:
+    Description: Base URL of the MandiPulse HTTP API
+    Value: !Sub "https://${MandiPulseApi}.execute-api.${AWS::Region}.amazonaws.com"
+  TableName:
+    Value: !Ref MandiPulseTable
+  MediaBucketName:
+    Value: !Ref MediaBucket

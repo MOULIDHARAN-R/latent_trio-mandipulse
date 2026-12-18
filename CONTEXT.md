@@ -10,6 +10,26 @@
 > 3. Otherwise read the **Status log** and **"Next for Member A"** at the end, and section 9, to find the current step. We work **one step at a time, one person at a time**; each member commits and pushes their own step after `git pull`.
 > 4. Never ask for or accept access keys or secrets in chat.
 
+## Step owner and status (update before every push)
+
+> **Rule:** before you push, update **your row** here (status + date) and add a line to the **Status log** at the end. Then tell the next owner in the group. One step at a time: only start your step when the row before it says **done + pushed**.
+> Owners for steps 3 onward are a suggested rotation; change them if the team agrees.
+
+| Part | Step | What | Owner | Status |
+|---|---|---|---|---|
+| Setup | 0 | AWS account, IAM users, budget, repo, Bedrock/Transcribe/Open-Meteo tests | A | done + pushed (Dec 18) |
+| 1 | 1 | Repo + `.gitignore` + CONTEXT.md committed | A | done + pushed (Dec 18) |
+| 1 | 2 | SAM skeleton: table, bucket, HTTP API, `getBoard` (`template.yaml`) | A | done + deployed (Dec 18, 6:40 PM); push pending |
+| 1 | 3 | `/upload-url`, `/voice`, `/voice/{jobId}` (Transcribe batch + Bedrock extraction) | B | todo |
+| 1 | 4 | `/prices` + `pricing.py` (IQR band) + full `/board/{marketId}` | C | todo |
+| 1 | 5 | `scripts/seed.py` demo market data | A | todo |
+| 1 | 6 | `vendor.html` (mic → confirm → save) + `board.html` (auto-refresh) | B | todo |
+| 1 | 7 | Amplify deploy + phone test in Tamil and Hindi (Part 1 checkpoint) | C | todo |
+| 2 | 1-6 | Fog engine, cold-wave hint, `/inspect` produce + packaged, polish, freeze 11 PM Sat | assign after Part 1 | todo |
+| 3 | 1-5 | Clearance + SNS (optional), diagram, README, video, submission by 8 PM Sun | assign after Part 2 | todo |
+
+Status values: `todo` · `in progress (name, time)` · `done + pushed (date)`.
+
 ---
 
 ## 0. Hackathon facts (do not break these)
@@ -612,12 +632,16 @@ Post ✅ in the group when done.
 - DECISION (Dec 18, 6:10 PM IST): use Nova Lite as `TEXT_MODEL_ID` now; switch to Haiku when the support case is resolved.
 - Fallback if no LLM by Dec 18, 6 PM IST (or by Dec 19 morning at the latest): Transcribe -> rule-based parser (Tamil/Telugu/Hindi item word list + number after the rupee sign) -> confirm-and-edit screen. Keep `TEXT_MODEL_ID` / `VISION_MODEL_ID` as env vars so Bedrock can be added back.
 - Test bucket `mandipulse-test-539883645698` (Sydney) exists. DELETE it once testing is done.
+- **Part 1 step 2 DONE (Dec 18, 6:40 PM IST).** Stack `mandipulse` deployed in `ap-southeast-2` with `sam build && sam deploy` (settings saved in `samconfig.toml`, so later deploys are just `sam build && sam deploy`). Created: DynamoDB table `MandiPulse` (on-demand), S3 bucket `mandipulse-mediabucket-qf1ucizq13n2` (CORS, 7-day expiry), HTTP API, `GetBoardFunction`.
+  - **ApiUrl:** `https://qlerd8uuwl.execute-api.ap-southeast-2.amazonaws.com`
+  - `GET /board/demo` returns HTTP 200 with `{"market":{"id":"demo"},"mode":"NORMAL","fog":null,"items":[],"badges":[],"clearance":[],...}` (empty until `seed.py` runs).
+  - Gotcha: `sam build` needs **Python 3.12** on the laptop (it refused 3.13). Install it (`winget install Python.Python.3.12`) and put it first on PATH, or use `sam build --use-container` with Docker.
 
 ### Next for Member A (start of Part 1)
 Finish the open setup items above, then do Part 1 step 2 yourself, because B and C build on it:
 1. ~~Create `member-b` / `member-c`~~ (done). Invite them on GitHub if not done, send the 12.2 handover message.
 2. (Optional) Hindi Transcribe test, then delete the test bucket.
-3. Check laptop tools: `git --version`, `python --version`, `aws --version`, `sam --version`, `aws sts get-caller-identity`.
-4. **Part 1 step 2:** `template.yaml` (SAM) with the DynamoDB table `MandiPulse`, the S3 bucket (CORS), the HTTP API, a first `getBoard` Lambda, and `TEXT_MODEL_ID=amazon.nova-lite-v1:0` as an env var. `sam build && sam deploy --guided` (stack `mandipulse`, region `ap-southeast-2`). Done when `GET /board/demo` returns JSON from the live API URL.
+3. ~~Check laptop tools~~ (done): `git --version`, `python --version`, `aws --version`, `sam --version`, `aws sts get-caller-identity`.
+4. ~~**Part 1 step 2:**~~ (done, see status log): `template.yaml` (SAM) with the DynamoDB table `MandiPulse`, the S3 bucket (CORS), the HTTP API, a first `getBoard` Lambda, and `TEXT_MODEL_ID=amazon.nova-lite-v1:0` as an env var. `sam build && sam deploy --guided` (stack `mandipulse`, region `ap-southeast-2`). Done when `GET /board/demo` returns JSON from the live API URL.
 5. Hand over: you commit + push step 2, then the next person pulls, does step 3, and commits + pushes it themselves. One step at a time, no parallel work.
 
