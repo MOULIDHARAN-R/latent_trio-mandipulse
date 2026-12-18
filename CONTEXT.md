@@ -19,7 +19,7 @@
 |---|---|---|---|---|
 | Setup | 0 | AWS account, IAM users, budget, repo, Bedrock/Transcribe/Open-Meteo tests | A | done + pushed (Dec 18) |
 | 1 | 1 | Repo + `.gitignore` + CONTEXT.md committed | A | done + pushed (Dec 18) |
-| 1 | 2 | SAM skeleton: table, bucket, HTTP API, `getBoard` (`template.yaml`) | A | done + deployed (Dec 18, 6:40 PM); push pending |
+| 1 | 2 | SAM skeleton: table, bucket, HTTP API, `getBoard` (`template.yaml`) | A | done + pushed (Dec 18) |
 | 1 | 3 | `/upload-url`, `/voice`, `/voice/{jobId}` (Transcribe batch + Bedrock extraction) | B | todo |
 | 1 | 4 | `/prices` + `pricing.py` (IQR band) + full `/board/{marketId}` | C | todo |
 | 1 | 5 | `scripts/seed.py` demo market data | A | todo |
