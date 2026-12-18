@@ -90,7 +90,7 @@ Amplify Hosting · API Gateway · Lambda (Python 3.12, boto3) · S3 · DynamoDB 
 
 | Job | Variable | Model | Price per 1M tokens (in / out) |
 |---|---|---|---|
-| Voice transcript to price (text) | `TEXT_MODEL_ID` | **Claude Haiku 5.5** (`anthropic.claude-haiku-5-5`) | $0.11 / $0.55 |
+| Voice transcript to price (text) | `TEXT_MODEL_ID` | **Now: Amazon Nova Lite** (`amazon.nova-lite-v1:0`, on-demand). Switch to Claude Haiku 5.5 (`au.anthropic.claude-haiku-5-5`, $0.11 / $0.55) once access is granted | see Bedrock pricing page |
 | Photos: freshness + expiry (vision) | `VISION_MODEL_ID` | **Claude Sonnet 5.5** | $2.20 / $11.00 |
 
 - Models are called through **cross-region inference (Geo)**; In-Region is not offered in Sydney. In code, use the **inference profile ID** the Bedrock console shows after selecting Geo (record it in the Setup results table; don't guess it).
@@ -181,7 +181,7 @@ Show **n** (number of stalls reporting) on the board for transparency.
 - Write the banner text in plain language. Call the multiplier a **transparent heuristic**, not a prediction model.
 
 ### 6.3 Bedrock prompts (`prompts.py`)
-Models: `TEXT_MODEL_ID` = **Claude Haiku 5.5** (voice text), `VISION_MODEL_ID` = **Claude Sonnet 5.5** (photos), both enabled in our account (see section 3). Call them through the `converse` API (photos as an image block), **force JSON output**, cap the output length, and keep test photos small to protect credits.
+Models: `TEXT_MODEL_ID` = **Amazon Nova Lite** for now (decided Dec 18, 6:10 PM IST, because Claude access is still pending); switch to Claude Haiku 5.5 by changing the env var in `template.yaml` and redeploying. `VISION_MODEL_ID` = Claude Sonnet 5.5 planned (Nova Lite also reads images, so test it as the stand-in). See section 3. Call them through the `converse` API (photos as an image block), **force JSON output**, cap the output length, and keep test photos small to protect credits.
 
 **Price extraction (text):**
 ```
@@ -596,6 +596,11 @@ Post ✅ in the group when done.
 ### Status log (Dec 18, evening)
 - Free plan blocked Transcribe ("available on a paid plan") and, we believe, Bedrock. We upgraded to Paid on Dec 18 17:27 IST. Remaining credits carry over (AWS FAQ). Hard spend limit $20/month set; email alerts at 50/75/90%.
 - Bedrock: before the upgrade every model returned `400 Operation not allowed`. After the upgrade, Claude Haiku 5.5 returns `AccessDeniedException ... not available for this account`. The Anthropic use-case form was submitted at about 17:45 IST. Still denied right after. Expect 10-30 min delay; AWS support case #179759329300320 (Bedrock Allowlisting) is open.
-- Nova Lite not yet confirmed working.
+- Dec 18, 18:10 IST retest: Claude Haiku 5.5 (AU profile) still `AccessDeniedException`.
+- **Nova Lite works** in Sydney (model ID `amazon.nova-lite-v1:0`, on-demand, ~300 ms). Tests:
+  - Romanised Tamil "thakkali 50 kilo, kilo muppadhu rooba" -> item "thakkali", qty 50, unit "kilo", **price 300 (wrong, should be 30)**. It does not understand spoken Tamil number words.
+  - Real Transcribe output "தக்காளி கிலோ ₹99." -> {"item":"Tomato","qty":null,"unit":"kg","price":99} (correct). Works well when Transcribe already gives digits + rupee sign.
+  - So Nova Lite is usable as the text model for Transcribe output; keep confirm-and-edit and the fair-price-band check.
+- DECISION (Dec 18, 6:10 PM IST): use Nova Lite as `TEXT_MODEL_ID` now; switch to Haiku when the support case is resolved.
 - Fallback if no LLM by Dec 18, 6 PM IST (or by Dec 19 morning at the latest): Transcribe -> rule-based parser (Tamil/Telugu/Hindi item word list + number after the rupee sign) -> confirm-and-edit screen. Keep `TEXT_MODEL_ID` / `VISION_MODEL_ID` as env vars so Bedrock can be added back.
 - Test bucket `mandipulse-test-539883645698` (Sydney) exists. DELETE it once testing is done.
