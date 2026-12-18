@@ -1,4 +1,5 @@
 """Shared DynamoDB helpers for MandiPulse (single table, see CONTEXT.md section 4)."""
+import base64
 import json
 import os
 from datetime import datetime, timedelta, timezone
@@ -49,3 +50,15 @@ def response(status: int, body: dict) -> dict:
         "headers": {"content-type": "application/json"},
         "body": json.dumps(body, default=_to_json, ensure_ascii=False),
     }
+
+
+def parse_body(event) -> dict:
+    """JSON body of an HTTP API request ({} if empty or invalid)."""
+    raw = event.get("body") or ""
+    if event.get("isBase64Encoded"):
+        raw = base64.b64decode(raw).decode("utf-8")
+    try:
+        body = json.loads(raw) if raw else {}
+    except json.JSONDecodeError:
+        return {}
+    return body if isinstance(body, dict) else {}

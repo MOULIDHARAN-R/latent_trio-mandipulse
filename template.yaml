@@ -83,6 +83,64 @@ Resources:
             Path: /board/{marketId}
             Method: GET
 
+  # ---------- Part 1 step 3: voice price entry ----------
+  GetUploadUrlFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.get_upload_url.handler
+      Policies:
+        - S3WritePolicy:            # presigned PUT is signed with this role
+            BucketName: !Ref MediaBucket
+      Events:
+        UploadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MandiPulseApi
+            Path: /upload-url
+            Method: POST
+
+  StartVoiceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.start_voice.handler
+      Policies:
+        - S3CrudPolicy:             # Transcribe reads the clip and writes the transcript with this role
+            BucketName: !Ref MediaBucket
+        - Statement:
+            - Effect: Allow
+              Action: transcribe:StartTranscriptionJob
+              Resource: "*"
+      Events:
+        StartVoice:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MandiPulseApi
+            Path: /voice
+            Method: POST
+
+  GetVoiceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.get_voice.handler
+      Timeout: 25
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref MediaBucket
+        - Statement:
+            - Effect: Allow
+              Action: transcribe:GetTranscriptionJob
+              Resource: "*"
+            - Effect: Allow
+              Action: bedrock:InvokeModel   # Converse API uses this permission
+              Resource: "*"                 # covers Nova Lite now and the Haiku inference profile later
+      Events:
+        GetVoice:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MandiPulseApi
+            Path: /voice/{jobId}
+            Method: GET
+
 Outputs:
   ApiUrl:
     Description: Base URL of the MandiPulse HTTP API
