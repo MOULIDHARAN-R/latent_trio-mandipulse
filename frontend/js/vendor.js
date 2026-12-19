@@ -294,11 +294,16 @@
     input.click();
   }
 
+  function photoBusy(on) {
+    state.busy = on;
+    $("checkFresh").disabled = $("scanExpiry").disabled = on;
+  }
+
   async function sendPhoto(file, mode) {
     if (!file) return;
-    state.busy = true;
-    $("checkFresh").disabled = $("scanExpiry").disabled = true;
+    photoBusy(true);
     $("photoResult").classList.add("hidden");
+    $("photoAsk").classList.add("hidden");
     setError("photoErr", "");
     try {
       $("photoStatus").textContent = "Preparing photo…";
@@ -309,19 +314,55 @@
       if (!put.ok) throw new Error("upload failed (" + put.status + ")");
       $("photoStatus").textContent = "Checking… ~5–15 s";
       const item = normalizeItem($("pItem").value);
-      const res = await api("POST", "/inspect", {
-        marketId: market, stallId: state.stall, item: item || null, imageKey: up.key, mode,
-      });
-      $("photoResult").textContent = badgeText(res.badge) + " It's on the board now.";
-      $("photoResult").classList.remove("hidden");
-      $("photoStatus").textContent = "";
+      await inspect({ item: item || null, imageKey: up.key, mode });
     } catch (e) {
       setError("photoErr", "Sorry: " + e.message + ". Try again.");
       $("photoStatus").textContent = "";
     } finally {
-      state.busy = false;
-      $("checkFresh").disabled = $("scanExpiry").disabled = false;
+      photoBusy(false);
     }
+  }
+
+  // POST /inspect. If the photo looks like a different item (409), ask the vendor which one is right;
+  // the server cached the model's answer, so the second call is quick and free.
+  async function inspect(req) {
+    try {
+      const res = await api("POST", "/inspect", { marketId: market, stallId: state.stall, ...req });
+      $("photoResult").textContent = badgeText(res.badge) + " It's on the board now.";
+      $("photoResult").classList.remove("hidden");
+      $("photoStatus").textContent = "";
+    } catch (e) {
+      if (e.status !== 409 || !e.data || !e.data.mismatch) throw e;
+      $("photoStatus").textContent = "";
+      askMismatch(req, e.data.item, e.data.modelItem);
+    }
+  }
+
+  function askMismatch(req, typed, seen) {
+    const { el } = window.MP;
+    const label = (x) => titleCase(x) + (localName(x, state.lang.slice(0, 2)) ? " (" + localName(x, state.lang.slice(0, 2)) + ")" : "");
+    const choose = async (body) => {
+      $("photoAsk").classList.add("hidden");
+      photoBusy(true);
+      $("photoStatus").textContent = "Saving…";
+      try {
+        await inspect(body);
+      } catch (e) {
+        setError("photoErr", "Sorry: " + e.message + ". Try again.");
+        $("photoStatus").textContent = "";
+      } finally {
+        photoBusy(false);
+      }
+    };
+    const useSeen = el("button", { class: "primary" }, "Use " + label(seen));
+    const keepTyped = el("button", {}, "Keep " + label(typed));
+    useSeen.onclick = () => { $("pItem").value = seen; choose({ ...req, item: seen }); };
+    keepTyped.onclick = () => choose({ ...req, item: typed, confirmMismatch: true });
+    $("photoAsk").replaceChildren(
+      el("p", {}, "🤔 This photo looks like " + label(seen) + ", not " + label(typed) + ". Which is it?"),
+      el("div", { class: "row" }, useSeen, keepTyped),
+    );
+    $("photoAsk").classList.remove("hidden");
   }
 
   $("checkFresh").onclick = () => startPhoto("produce");

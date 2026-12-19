@@ -15,6 +15,7 @@ WINDOW_MINUTES = 60      # prefer prices from the last hour...
 MIN_RECENT = 3           # ...unless fewer than 3 stalls reported in it, then use the whole day
 MIN_FOR_IQR = 4          # IQR outlier filter needs at least 4 prices
 NARROW_BAND = 0.06       # band narrower than 6% of the median -> use median +/- 5%
+MAX_STALLS_PER_SOURCE = 3  # stalls counted per hashed source IP (anti-flooding, see pick_prices)
 
 
 def percentile(values, p):
@@ -46,6 +47,19 @@ def pick_prices(entries, now):
     for e in newest_first:
         latest.setdefault(e["stallId"], e)
     day = sorted(latest.values(), key=lambda e: e["ts"], reverse=True)
+
+    # No vendor login yet, so cap how many stalls one source (hashed IP, see submit_price) can add:
+    # a script inventing 50 stalls counts as 3. A few real vendors can share a mobile network's IP,
+    # so the cap is 3, not 1. Rows without `src` (older rows) are not capped.
+    per_src, capped = Counter(), []
+    for e in day:
+        src = e.get("src")
+        if src:
+            per_src[src] += 1
+            if per_src[src] > MAX_STALLS_PER_SOURCE:
+                continue
+        capped.append(e)
+    day = capped
 
     cutoff = now - timedelta(minutes=WINDOW_MINUTES)
     recent = [e for e in day if datetime.fromisoformat(e["ts"]) >= cutoff]

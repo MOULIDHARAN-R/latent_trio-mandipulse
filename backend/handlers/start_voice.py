@@ -13,6 +13,7 @@ import uuid
 import boto3
 from botocore.exceptions import ClientError
 
+from lib import quota
 from lib.db import response
 from lib.http import parse_body
 
@@ -28,7 +29,12 @@ MEDIA_FORMATS = {
 
 KEY_RE = re.compile(r"^audio/[A-Za-z0-9_-]+\.([a-z0-9]+)$")
 
+# Transcribe bills per minute of audio. The page stops recording at 15 s (a clip is ~50-250 KB), but the
+# server must not trust that: a 4-hour file would cost dollars in one call. 300 KB is ~10x a normal clip.
+MAX_AUDIO_BYTES = 300_000
+
 _transcribe = None
+_s3 = None
 
 
 def transcribe():
@@ -36,6 +42,13 @@ def transcribe():
     if _transcribe is None:
         _transcribe = boto3.client("transcribe")
     return _transcribe
+
+
+def s3():
+    global _s3
+    if _s3 is None:
+        _s3 = boto3.client("s3")
+    return _s3
 
 
 def normalize_lang(lang):
@@ -72,6 +85,19 @@ def handler(event, context):
         return response(400, {"error": "audioKey must be a key returned by /upload-url (audio/<id>.<ext>)"})
 
     bucket = os.environ["BUCKET_NAME"]
+    try:
+        size = s3().head_object(Bucket=bucket, Key=audio_key).get("ContentLength", 0)
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("NoSuchKey", "404", "NotFound"):
+            return response(400, {"error": "audio not found; upload it first"})
+        print(f"head_object failed: {e}")
+        return response(502, {"error": "could not read the audio"})
+    if size <= 0 or size > MAX_AUDIO_BYTES:
+        return response(400, {"error": "audio must be a short clip (max about 15 seconds)"})
+
+    if not quota.take("voice"):
+        return response(429, {"error": "today's voice limit for this demo is used up; type the price instead"})
+
     job_id = uuid.uuid4().hex
     try:
         transcribe().start_transcription_job(

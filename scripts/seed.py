@@ -6,8 +6,10 @@
 
 What it does:
 1. Writes the market meta row  MARKET#demo / META  (name, lat/lon, 3 highway feeder points) to DynamoDB.
-2. POSTs 6 stalls x 5 items to the live /prices endpoint. That saves each PRICE row and recomputes
-   BAND#<item>, so no band math is duplicated here.
+2. Writes 6 stalls x 5 items of PRICE rows straight to DynamoDB, each with its own `src` ("seed-<stall>"),
+   then recomputes every BAND#<item> with the same backend/lib/pricing.py the Lambda uses (no band math
+   is duplicated here). Not via POST /prices: that tags rows with the caller's hashed IP, and the
+   anti-flooding cap counts at most 3 stalls per source, so 6 stalls from one laptop would count as 3.
 3. Prints GET /board/demo.
 
 Data is per day (MKT#demo#<yyyy-mm-dd>, IST), so run it again on the demo / recording day.
@@ -16,6 +18,7 @@ The API URL is read from the `mandipulse` CloudFormation stack outputs unless --
 """
 import argparse
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -24,6 +27,12 @@ from decimal import Decimal
 
 import boto3
 from boto3.dynamodb.conditions import Key
+
+# Reuse the Lambda's own pricing code for the bands.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "backend"))
+os.environ.setdefault("TABLE_NAME", "MandiPulse")
+os.environ.setdefault("AWS_DEFAULT_REGION", "ap-southeast-2")
+from lib.pricing import recompute_band  # noqa: E402
 
 REGION = "ap-southeast-2"
 STACK = "mandipulse"
@@ -119,19 +128,22 @@ def main():
     done = {(r["stallId"], r["item"]) for r in existing}
 
     posted = skipped = 0
-    for stall_id, prices in STALLS.items():
-        for (item, unit), price in zip(ITEMS.items(), prices):
-            if (stall_id, item) in done:
-                skipped += 1
-                continue
-            status, body = call("POST", f"{api}/prices", {
-                "marketId": MARKET_ID, "stallId": stall_id, "item": item, "qty": None,
-                "unit": unit, "price": price, "lang": "en-IN", "transcript": "seed data",
-            })
-            if status != 200:
-                sys.exit(f"POST /prices failed for {stall_id} {item}: {status} {body}")
-            posted += 1
-    print(f"Prices posted: {posted}, already there: {skipped}")
+    ts = datetime.now(IST).isoformat(timespec="seconds")
+    with table.batch_writer() as batch:
+        for stall_id, prices in STALLS.items():
+            for (item, unit), price in zip(ITEMS.items(), prices):
+                if (stall_id, item) in done:
+                    skipped += 1
+                    continue
+                batch.put_item(Item={
+                    "PK": day_pk, "SK": f"PRICE#{item}#{ts}#{stall_id}",
+                    "item": item, "unit": unit, "price": Decimal(price), "stallId": stall_id, "ts": ts,
+                    "lang": "en-IN", "transcript": "seed data", "src": f"seed-{stall_id}",
+                })
+                posted += 1
+    for item in ITEMS:
+        recompute_band(MARKET_ID, item)
+    print(f"Prices written: {posted}, already there: {skipped}; bands recomputed for {len(ITEMS)} items")
 
     # 3. Show the board
     status, board = call("GET", f"{api}/board/{MARKET_ID}")

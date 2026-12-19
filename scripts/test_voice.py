@@ -120,6 +120,28 @@ class StartVoice(unittest.TestCase):
     def setUp(self):
         self.fake = mock.MagicMock()
         start_voice._transcribe = self.fake
+        self.s3 = mock.MagicMock()
+        self.s3.head_object.return_value = {"ContentLength": 60_000}   # a normal ~10 s clip
+        start_voice._s3 = self.s3
+        self.quota_ok = True
+        p = mock.patch.object(start_voice.quota, "take", lambda kind: self.quota_ok)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_long_or_empty_audio_is_refused_before_transcribe(self):
+        for size in (0, start_voice.MAX_AUDIO_BYTES + 1, 50_000_000):
+            self.s3.head_object.return_value = {"ContentLength": size}
+            self.assertEqual(start_voice.handler(self.good(), None)["statusCode"], 400)
+        self.s3.head_object.side_effect = err("404")
+        self.assertEqual(start_voice.handler(self.good(), None)["statusCode"], 400)
+        self.fake.start_transcription_job.assert_not_called()
+
+    def test_daily_limit_returns_429(self):
+        self.quota_ok = False
+        r = start_voice.handler(self.good(), None)
+        self.assertEqual(r["statusCode"], 429)
+        self.assertIn("type the price", body(r)["error"])
+        self.fake.start_transcription_job.assert_not_called()
 
     def good(self, **over):
         d = {"marketId": "demo", "stallId": "s1", "lang": "ta-IN", "audioKey": "audio/abc123.webm"}
@@ -154,6 +176,38 @@ class StartVoice(unittest.TestCase):
         self.fake.start_transcription_job.side_effect = err("LimitExceededException")
         r = start_voice.handler(self.good(), None)
         self.assertEqual(r["statusCode"], 502)
+
+
+class Quota(unittest.TestCase):
+    """lib/quota.py: atomic per-day counter with a conditional update."""
+
+    def setUp(self):
+        from lib import quota
+        self.quota = quota
+        self.counts = {}
+
+        def update_item(Key, ExpressionAttributeValues, **kw):
+            k = (Key["PK"], Key["SK"])
+            if self.counts.get(k, 0) >= ExpressionAttributeValues[":limit"]:
+                raise err("ConditionalCheckFailedException")
+            self.counts[k] = self.counts.get(k, 0) + 1
+
+        fake = mock.MagicMock()
+        fake.update_item.side_effect = update_item
+        p = mock.patch.object(quota, "table", lambda: fake)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_cap_and_env_override(self):
+        with mock.patch.dict(os.environ, {"VOICE_DAILY_LIMIT": "2"}):
+            self.assertEqual([self.quota.take("voice") for _ in range(3)], [True, True, False])
+        self.assertEqual(self.quota.limit_for("inspect"), 100)
+
+    def test_other_errors_are_raised(self):
+        with mock.patch.object(self.quota, "table") as t:
+            t.return_value.update_item.side_effect = err("ProvisionedThroughputExceededException")
+            with self.assertRaises(ClientError):
+                self.quota.take("voice")
 
 
 JOB = "a" * 32

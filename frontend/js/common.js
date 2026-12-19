@@ -13,7 +13,12 @@
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch (e) { data = { error: text }; }
-    if (!res.ok) throw new Error((data && data.error) || ("HTTP " + res.status));
+    if (!res.ok) {
+      const err = new Error((data && data.error) || ("HTTP " + res.status));
+      err.status = res.status;   // callers can react to e.g. 409 (photo mismatch) or 429 (daily limit)
+      err.data = data;
+      throw err;
+    }
     return data;
   }
 

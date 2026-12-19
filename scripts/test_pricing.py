@@ -59,6 +59,28 @@ def entry(stall, price, minutes_ago=0, unit="kg"):
     return {"stallId": stall, "price": price, "ts": ts, "unit": unit}
 
 
+class SourceCap(unittest.TestCase):
+    def test_one_source_counts_at_most_3_stalls(self):
+        now = datetime.now(IST)
+        honest = [dict(entry(f"real{i}", 30 + i), src=f"ip{i}") for i in range(4)]
+        flood = [dict(entry(f"fake{i}", 90), src="attacker") for i in range(20)]
+        prices, _ = pricing.pick_prices(honest + flood, now)
+        self.assertEqual(len(prices), 4 + 3)
+        band = pricing.compute_band(prices)
+        self.assertLess(band["median"], 60)      # 20 fake stalls at 90 can't take over the band
+
+    def test_rows_without_src_are_not_capped(self):
+        prices, _ = pricing.pick_prices([entry(f"s{i}", 30) for i in range(6)], datetime.now(IST))
+        self.assertEqual(len(prices), 6)
+
+    def test_submit_price_stores_hashed_ip_only(self):
+        ev = {"requestContext": {"http": {"sourceIp": "203.0.113.7"}}}
+        src = submit_price.source_id(ev)
+        self.assertEqual(len(src), 12)
+        self.assertNotIn("203.0.113.7", src)
+        self.assertIsNone(submit_price.source_id({}))
+
+
 class BandMath(unittest.TestCase):
     def test_percentile_matches_numpy(self):
         self.assertEqual(pricing.percentile([10, 20, 30, 40], 25), 17.5)

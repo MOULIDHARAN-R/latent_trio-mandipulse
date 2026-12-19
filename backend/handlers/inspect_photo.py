@@ -13,6 +13,7 @@ for packaged it is optional and falls back to the product name the model reads.
 (Named inspect_photo.py, not inspect.py, so it never shadows Python's built-in `inspect` module.)
 """
 import calendar
+import json
 import os
 import re
 from datetime import date, datetime
@@ -21,6 +22,7 @@ from decimal import Decimal
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
+from lib import quota
 from lib.bedrock import invoke_image_json
 from lib.db import day_pk, now_iso, response, table, today_ist
 from lib.http import parse_body
@@ -30,6 +32,18 @@ KEY_RE = re.compile(r"^images/[A-Za-z0-9_-]+\.(jpg|png|webp)$")   # keys made by
 FORMATS = {"jpg": "jpeg", "png": "png", "webp": "webp"}
 MAX_IMAGE_BYTES = 3_750_000          # Bedrock Converse image limit (3.75 MB)
 NEAR_EXPIRY_DAYS = 2
+# Below this, a date the model read is not published: a misread could put "Expired: do not sell"
+# on an honest vendor's stall on the public board.
+MIN_DATE_CONFIDENCE = 0.6
+
+# Model names that mean "no opinion", so they never count as a mismatch.
+GENERIC_ITEMS = {"", "vegetable", "vegetables", "produce", "fruit", "fruits", "unknown", "food", "item", "crate"}
+SYNONYMS = {
+    "eggplant": "brinjal", "aubergine": "brinjal", "cilantro": "coriander", "okra": "ladyfinger",
+    "bhindi": "ladyfinger", "lady's finger": "ladyfinger", "chili": "chilli", "chile": "chilli",
+    "pepper": "chilli", "bell": "capsicum", "scallion": "onion", "shallot": "onion", "greens": "spinach",
+    "keerai": "spinach", "palak": "spinach", "tomatoe": "tomato",
+}
 
 _s3 = None
 
@@ -108,9 +122,16 @@ def packaged_badge(raw: dict, today: date) -> dict:
     if exp is None and mfg is not None and months:
         exp = add_months(mfg, months)          # "best before N months from mfg"
 
+    confidence = to_confidence(raw.get("confidence"))
+    unsure_exp = None
+    if exp is not None and confidence is not None and confidence < Decimal(str(MIN_DATE_CONFIDENCE)):
+        unsure_exp, exp = exp, None            # don't publish a date the model isn't sure of
+
     expired = exp is not None and exp < today
     near = exp is not None and not expired and (exp - today).days <= NEAR_EXPIRY_DAYS
-    if exp is None:
+    if unsure_exp is not None:
+        label = "Expiry date unclear: check the label"
+    elif exp is None:
         label = "Expiry date not readable"
     elif expired:
         label = "Expired: do not sell"
@@ -123,12 +144,59 @@ def packaged_badge(raw: dict, today: date) -> dict:
         "mfgDate": mfg.isoformat() if mfg else None,
         "expDate": exp.isoformat() if exp else None,
         "bestBeforeMonths": months,
+        "unsureExpDate": unsure_exp.isoformat() if unsure_exp else None,   # kept for review, not shown as fact
         "nearExpiry": near,
         "expired": expired,
         "label": label,
         "rawText": str(raw.get("rawText") or "")[:200],
-        "confidence": to_confidence(raw.get("confidence")),
+        "confidence": confidence,
     }
+
+
+def _words(name):
+    """'Cherry Tomatoes' -> {'cherry', 'tomato'} with synonyms mapped (eggplant -> brinjal)."""
+    name = SYNONYMS.get(name, name)
+    out = set()
+    for w in re.findall(r"[a-z']+", name.lower()):
+        if len(w) > 3 and w.endswith("es") and w[:-2] in ("tomato", "potato", "mango"):
+            w = w[:-2]
+        elif len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+            w = w[:-1]
+        out.add(SYNONYMS.get(w, w))
+    return out
+
+
+def item_mismatch(item, model_item):
+    """True if the photo clearly shows something else (vendor typed 'tomato', model saw 'onion').
+
+    Lenient on purpose: any shared word ('cherry tomato' vs 'tomato'), synonyms, generic or missing
+    answers and non-English names all count as a match, so honest vendors are not nagged.
+    """
+    if not item or not model_item or not item.isascii() or not model_item.isascii():
+        return False
+    if model_item in GENERIC_ITEMS or item in GENERIC_ITEMS:
+        return False
+    if item in model_item or model_item in item:
+        return False
+    return not (_words(item) & _words(model_item))
+
+
+def read_cached(key):
+    try:
+        obj = s3().get_object(Bucket=os.environ["BUCKET_NAME"], Key=key)
+        return json.loads(obj["Body"].read().decode("utf-8"))
+    except ClientError:
+        return None
+    except ValueError:
+        return None
+
+
+def write_cached(key, raw):
+    try:
+        s3().put_object(Bucket=os.environ["BUCKET_NAME"], Key=key, ContentType="application/json",
+                        Body=json.dumps(raw, ensure_ascii=False, default=str).encode("utf-8"))
+    except ClientError as e:  # a cache miss later just costs one more call
+        print(f"cache write failed: {e}")
 
 
 # ---------- handler ----------
@@ -169,12 +237,20 @@ def handler(event, context):
 
     model_id = os.environ["VISION_MODEL_ID"]
     today = today_ist()
-    prompt = freshness_prompt() if mode == "produce" else expiry_prompt(today)
-    try:
-        raw = invoke_image_json(model_id, prompt, image, FORMATS[m.group(1)])
-    except (ClientError, BotoCoreError, ValueError) as e:
-        print(f"vision call failed: {type(e).__name__}: {e}")
-        return response(502, {"error": "could not check the photo, please try again"})
+    # The model's reply is cached per photo + mode, so answering the "looks like onion, not tomato?"
+    # question (a second POST with the same imageKey) doesn't pay for a second Bedrock call.
+    cache_key = f"results/{image_key.split('/', 1)[1].rsplit('.', 1)[0]}-{mode}.json"
+    raw = read_cached(cache_key)
+    if raw is None:
+        if not quota.take("inspect"):
+            return response(429, {"error": "today's photo-check limit for this demo is used up"})
+        prompt = freshness_prompt() if mode == "produce" else expiry_prompt(today)
+        try:
+            raw = invoke_image_json(model_id, prompt, image, FORMATS[m.group(1)])
+        except (ClientError, BotoCoreError, ValueError) as e:
+            print(f"vision call failed: {type(e).__name__}: {e}")
+            return response(502, {"error": "could not check the photo, please try again"})
+        write_cached(cache_key, raw)
 
     if mode == "produce":
         fields = produce_badge(raw)
@@ -189,6 +265,13 @@ def handler(event, context):
     # lands under the right price row on the board.
     if item and not item.isascii() and model_item and model_item.isascii():
         item = model_item
+
+    # Vendor typed "tomato" but the photo shows onions: ask before putting a badge under tomato.
+    if mode == "produce" and not body.get("confirmMismatch") and item_mismatch(item, model_item):
+        return response(409, {
+            "error": f"the photo looks like {model_item}, not {item}",
+            "mismatch": True, "item": item, "modelItem": model_item,
+        })
 
     badge = {
         "item": item,

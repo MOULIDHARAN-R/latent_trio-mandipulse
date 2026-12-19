@@ -7,6 +7,7 @@ The vendor has already seen and confirmed the price on the confirm card, so this
 `priceWarning` is true when the price is far from the median (e.g. Transcribe heard 99 instead of 9),
 so the page can show a "check this price" warning.
 """
+import hashlib
 from decimal import Decimal, InvalidOperation
 
 from lib.db import day_pk, now_iso, response, table
@@ -26,6 +27,16 @@ def to_number(value):
     except (InvalidOperation, ValueError):
         return None
     return d if d.is_finite() else None
+
+
+def source_id(event):
+    """Short one-way hash of the caller's IP (API Gateway's TCP peer, so it can't be faked with a header).
+
+    pricing.pick_prices() counts at most a few stalls per source, so one phone/laptop can't invent many
+    stalls to drag the band. Hashed, so the raw IP is never stored.
+    """
+    ip = ((event.get("requestContext") or {}).get("http") or {}).get("sourceIp")
+    return hashlib.sha256(f"mandipulse:{ip}".encode()).hexdigest()[:12] if ip else None
 
 
 def clean_id(value):
@@ -72,6 +83,9 @@ def handler(event, context):
     }
     if qty is not None:
         row["qty"] = qty
+    src = source_id(event)
+    if src:
+        row["src"] = src
     table().put_item(Item=row)
 
     band = recompute_band(market_id, item)

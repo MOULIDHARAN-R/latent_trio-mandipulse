@@ -70,6 +70,12 @@ Resources:
         AllowOrigins: ["*"]
         AllowMethods: [GET, POST, OPTIONS]
         AllowHeaders: ["content-type"]
+      # The API is public with no login: throttle every route so a script can't hammer it.
+      # Throttling only slows abuse down; the paid routes (/voice, /inspect) also have a hard
+      # daily cap in lib/quota.py (VOICE_DAILY_LIMIT / INSPECT_DAILY_LIMIT below).
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
 
   # ---------- Lambdas ----------
   GetBoardFunction:
@@ -107,10 +113,15 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Handler: handlers.start_voice.handler
+      Environment:
+        Variables:
+          VOICE_DAILY_LIMIT: "150"     # Transcribe jobs per day (raise on recording day if needed)
       Policies:
         # Transcribe runs with this Lambda's permissions: it reads audio/ and writes transcripts/.
         - S3CrudPolicy:
             BucketName: !Ref MediaBucket
+        - DynamoDBCrudPolicy:          # daily quota counter (lib/quota.py)
+            TableName: !Ref MandiPulseTable
         - Statement:
             - Effect: Allow
               Action: transcribe:StartTranscriptionJob
@@ -195,8 +206,9 @@ Resources:
       Environment:
         Variables:
           VISION_MODEL_ID: !Ref VisionModelId
+          INSPECT_DAILY_LIMIT: "100"   # Bedrock photo checks per day
       Policies:
-        - S3ReadPolicy:
+        - S3CrudPolicy:                # read photos; write the cached model reply (results/)
             BucketName: !Ref MediaBucket
         - DynamoDBCrudPolicy:
             TableName: !Ref MandiPulseTable

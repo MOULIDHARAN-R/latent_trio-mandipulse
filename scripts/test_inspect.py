@@ -73,6 +73,9 @@ class FakeS3:
         data = self.objects[Key]
         return {"Body": io.BytesIO(data), "ContentLength": len(data)}
 
+    def put_object(self, Bucket, Key, Body, **kwargs):
+        self.objects[Key] = Body
+
 
 class ExpiryLogic(unittest.TestCase):
     def badge(self, **raw):
@@ -104,6 +107,15 @@ class ExpiryLogic(unittest.TestCase):
         self.assertEqual(b["expDate"], "2026-12-31")
         self.assertFalse(b["nearExpiry"])
 
+    def test_low_confidence_date_is_not_published(self):
+        b = self.badge(expDate="2026-12-18", confidence=0.4)       # would be "Expired: do not sell"
+        self.assertIsNone(b["expDate"])
+        self.assertEqual((b["nearExpiry"], b["expired"]), (False, False))
+        self.assertEqual(b["unsureExpDate"], "2026-12-18")
+        self.assertIn("unclear", b["label"])
+        sure = self.badge(expDate="2026-12-18", confidence=0.6)
+        self.assertTrue(sure["expired"])
+
     def test_unreadable_date_is_not_guessed(self):
         b = self.badge(mfgDate="null", expDate="31/12/26")
         self.assertIsNone(b["expDate"])
@@ -124,6 +136,18 @@ class ProduceLogic(unittest.TestCase):
         self.assertEqual(b["label"], "Checked")
 
 
+class Mismatch(unittest.TestCase):
+    def test_matches(self):
+        for typed, seen in [("tomato", "tomato"), ("tomato", "cherry tomatoes"), ("brinjal", "eggplant"),
+                            ("coriander", "cilantro"), ("tomato", "vegetables"), ("tomato", None),
+                            ("onion", "red onions"), ("தக்காளி", "tomato"), ("spinach", "greens")]:
+            self.assertFalse(inspect_photo.item_mismatch(typed, seen), (typed, seen))
+
+    def test_mismatches(self):
+        for typed, seen in [("tomato", "onion"), ("potato", "carrot"), ("spinach", "coriander")]:
+            self.assertTrue(inspect_photo.item_mismatch(typed, seen), (typed, seen))
+
+
 class InspectEndpoint(unittest.TestCase):
     def setUp(self):
         self.t = FakeTable()
@@ -136,7 +160,9 @@ class InspectEndpoint(unittest.TestCase):
             mock.patch.object(inspect_photo, "invoke_image_json", self.vision),
             mock.patch.object(inspect_photo, "today_ist", lambda: "2026-12-19"),
             mock.patch.object(db, "today_ist", lambda: "2026-12-19"),
+            mock.patch.object(inspect_photo.quota, "take", lambda kind: self.quota_ok),
         ]
+        self.quota_ok = True
         for p in self.patches:
             p.start()
 
@@ -195,6 +221,28 @@ class InspectEndpoint(unittest.TestCase):
         status, _ = self.post(marketId="demo", stallId="selvi", item="tomato", imageKey="images/abc123.jpg", mode="produce")
         self.assertEqual(status, 502)
         self.assertEqual(self.t.rows, {})
+
+    def test_mismatch_asks_then_confirm_reuses_cached_reply(self):
+        self.vision.return_value = {"item": "onion", "grade": "A", "label": "Firm, dry skins"}
+        req = dict(marketId="demo", stallId="selvi", item="tomato", imageKey="images/abc123.jpg", mode="produce")
+        status, out = self.post(**req)
+        self.assertEqual(status, 409)
+        self.assertEqual((out["mismatch"], out["modelItem"]), (True, "onion"))
+        self.assertEqual(self.t.rows, {})                       # nothing published yet
+
+        status, out = self.post(**{**req, "confirmMismatch": True})   # vendor: "Keep tomato"
+        self.assertEqual(status, 200)
+        self.assertIn(("MKT#demo#2026-12-19", "BADGE#selvi#tomato"), self.t.rows)
+        status, _ = self.post(**{**req, "item": "onion"})           # or "Use onion"
+        self.assertEqual(status, 200)
+        self.assertEqual(self.vision.call_count, 1)             # one paid call for the whole exchange
+
+    def test_daily_limit_returns_429_without_calling_bedrock(self):
+        self.quota_ok = False
+        status, _ = self.post(marketId="demo", stallId="selvi", item="tomato",
+                              imageKey="images/abc123.jpg", mode="produce")
+        self.assertEqual(status, 429)
+        self.vision.assert_not_called()
 
     def test_validation(self):
         good = {"marketId": "demo", "stallId": "selvi", "item": "tomato", "imageKey": "images/abc123.jpg", "mode": "produce"}
