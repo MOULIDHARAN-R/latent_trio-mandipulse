@@ -776,6 +776,8 @@ Post ✅ in the group when done.
   - **Recording-day checklist (unchanged, but important):** data is per IST day, so run `py -3.12 scripts/seed.py` first and don't record near midnight. Use `fog_demo.py on` / `off` for the fog scene.
   - Not done: an iPhone Safari test (voice mp4 + photo).
 
+- **Frontend redeployed by Member A (Dec 19, ~9:35 PM IST)** from `main` at `8bcc04d`, which includes B's polish commits (design system, Public Sans font, Lucide icons, polished board + vendor pages, new `index.html` landing page). These had been pushed but not deployed (Amplify's last deploy was 5:46 PM). The live landing, board and vendor pages load with no console errors; the hardening (photo-mismatch question, 409/429 handling) survived B's rewrite. Backend unchanged since the hardening deploy. **B: your row and status log entry for step 5 are still to do.**
+
 ### Next: Part 2 step 5 (Member B, UI polish), as of Dec 19, ~5:10 PM IST (updated 5:50 PM)
 Steps 1-4 are done + pushed (C still owes the near-expiry packet photo test; it needs no code). Feature freeze 11 PM Sat. **B: the hardening commit above changed `frontend/js/common.js`, `frontend/js/vendor.js` and `frontend/vendor.html`, so run `git pull` before editing them.** Then:
 1. Hand the phone to someone outside the team: open https://main.ddxuc9nlh3jja.amplifyapp.com/vendor.html, ask them to save a price by voice and run a 📷 freshness check, **without help**. Note every place they hesitate.
