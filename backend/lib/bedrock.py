@@ -114,3 +114,23 @@ def extract_price(transcript: str):
     model_id = os.environ["TEXT_MODEL_ID"]
     raw = invoke_json(model_id, extract_price_prompt(transcript))
     return normalize_extraction(raw)
+
+
+def invoke_image_json(model_id: str, prompt: str, image_bytes: bytes, image_format: str,
+                      max_tokens: int = 400) -> dict:
+    """Send one photo + a text prompt through the Converse API and return the parsed JSON reply.
+
+    image_format is "jpeg", "png" or "webp". Keep photos small (the browser resizes to ~1024 px).
+    """
+    resp = client().converse(
+        modelId=model_id,
+        messages=[{"role": "user", "content": [
+            {"image": {"format": image_format, "source": {"bytes": image_bytes}}},
+            {"text": prompt},
+        ]}],
+        inferenceConfig={"maxTokens": max_tokens, "temperature": 0},
+    )
+    parts = resp["output"]["message"]["content"]
+    text = "".join(p.get("text", "") for p in parts)
+    print(f"vision reply ({model_id}): {text[:500]}")
+    return parse_json_text(text)

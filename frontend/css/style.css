@@ -119,3 +119,7 @@ input:focus, select:focus { outline: 3px solid #9fd3ae; border-color: var(--bran
 
 .empty { text-align: center; padding: 32px 12px; color: var(--muted); }
 footer.foot { margin-top: 24px; font-size: 13px; color: var(--muted); text-align: center; }
+
+/* Photo check card on the vendor page (Part 2 steps 3-4) */
+.photo-card { margin-top: 24px; }
+.photo-card .row button { flex: 1; }

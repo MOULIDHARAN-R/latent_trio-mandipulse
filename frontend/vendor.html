@@ -45,6 +45,23 @@
       <div class="row">
         <button id="typeInstead" class="link">⌨️ Type the price instead</button>
       </div>
+
+      <!-- Photo checks: freshness (produce) and expiry (packets) -> badge on the board -->
+      <div class="card photo-card">
+        <h2>Photo check</h2>
+        <label for="pItem">Item (needed for freshness; optional for packets)</label>
+        <input id="pItem" list="itemList" maxlength="40" autocomplete="off" placeholder="tomato">
+        <div class="row">
+          <button id="checkFresh">📷 Check freshness</button>
+          <button id="scanExpiry">📦 Scan expiry</button>
+        </div>
+        <input id="photoFresh" type="file" accept="image/*" capture="environment" class="hidden">
+        <input id="photoExpiry" type="file" accept="image/*" capture="environment" class="hidden">
+        <p class="status" id="photoStatus" aria-live="polite"></p>
+        <div id="photoErr" class="note err hidden"></div>
+        <div id="photoResult" class="note ok hidden"></div>
+        <p class="muted small">AI-assisted visual check, not a lab test.</p>
+      </div>
     </section>
 
     <!-- 3. Confirm card (voice output can be wrong, so the vendor always checks it) -->

@@ -13,15 +13,23 @@
   }
 
   function badgeChip(b) {
+    const stall = b.stallId ? " · " + b.stallId : "";
+    return el("span", { class: badgeClass(b) }, badgeText(b) + stall);
+  }
+
+  function badgeClass(b) {
+    if (b.mode === "packaged") return b.expired ? "badge bad" : b.nearExpiry ? "badge warn" : "badge";
+    return b.grade === "C" ? "badge warn" : "badge";
+  }
+
+  function badgeText(b) {
     if (b.mode === "packaged") {
-      if (b.expired) return el("span", { class: "badge bad" }, "⛔ Expired: do not sell");
-      if (b.nearExpiry) return el("span", { class: "badge warn" }, "⏳ Near expiry" + (b.expDate ? " (" + b.expDate + ")" : ""));
-      return el("span", { class: "badge" }, "📦 Exp " + (b.expDate || "checked"));
+      if (b.expired) return "⛔ Expired: do not sell";
+      if (b.nearExpiry) return "⏳ Near expiry" + (b.expDate ? " (" + b.expDate + ")" : "");
+      return b.expDate ? "📦 Exp " + b.expDate : "📦 Expiry date not readable";
     }
     const grade = b.grade ? "Grade " + b.grade : "";
-    const text = b.label || grade || "Checked";
-    const cls = b.grade === "C" ? "badge warn" : "badge";
-    return el("span", { class: cls }, "🥬 " + text);
+    return "🥬 " + (b.label || grade || "Checked") + (b.grade && b.label ? " (" + grade + ")" : "");
   }
 
   function renderBanners(data) {
@@ -61,6 +69,24 @@
       ));
     }
     $("empty").classList.toggle("hidden", (data.items || []).length > 0);
+    renderUnpriced(data, badgesByItem);
+  }
+
+  // Badges for things with no price row today (usually packets like milk or bread) get their own list,
+  // otherwise an expiry badge would have nowhere to show.
+  function renderUnpriced(data, badgesByItem) {
+    const priced = new Set((data.items || []).map((it) => it.item));
+    const list = $("packList");
+    list.replaceChildren();
+    const rest = Object.keys(badgesByItem).filter((item) => !priced.has(item)).sort();
+    for (const item of rest) {
+      const local = localName(item, lang);
+      list.append(el("li", { class: "item" },
+        el("div", { class: "name" }, titleCase(item), local ? el("span", { class: "local" }, local) : null),
+        el("div", { class: "badges" }, ...badgesByItem[item].map(badgeChip)),
+      ));
+    }
+    $("packaged").classList.toggle("hidden", rest.length === 0);
   }
 
   function renderClearance(data) {

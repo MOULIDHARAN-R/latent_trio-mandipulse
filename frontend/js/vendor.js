@@ -1,7 +1,7 @@
 // Vendor page: pick language once -> tap mic -> speak -> Processing… -> confirm card -> save (CONTEXT.md section 7).
 // Flow: POST /upload-url -> PUT audio to S3 -> POST /voice -> poll GET /voice/{jobId} -> confirm -> POST /prices.
 (function () {
-  const { api, marketId, titleCase } = window.MP;
+  const { api, marketId, titleCase, normalizeItem, fillItemList, localName } = window.MP;
   const market = marketId();
   const $ = (id) => document.getElementById(id);
 
@@ -13,10 +13,10 @@
 
   // Key labels in English + the vendor's language.
   const LANGS = {
-    "ta-IN": { name: "தமிழ் Tamil", speak: "தட்டி விலையைச் சொல்லுங்கள்", stop: "நிறுத்த தட்டவும்", wait: "செயலாக்கம்…", save: "சேமி", next: "அடுத்த விலை", saved: "சேமிக்கப்பட்டது" },
-    "hi-IN": { name: "हिन्दी Hindi", speak: "टैप करें और दाम बोलें", stop: "रोकने के लिए टैप करें", wait: "प्रोसेस हो रहा है…", save: "सेव करें", next: "अगला दाम", saved: "सेव हो गया" },
-    "te-IN": { name: "తెలుగు Telugu", speak: "నొక్కి ధర చెప్పండి", stop: "ఆపడానికి నొక్కండి", wait: "ప్రాసెస్ అవుతోంది…", save: "సేవ్ చేయండి", next: "తదుపరి ధర", saved: "సేవ్ అయింది" },
-    "en-IN": { name: "English", speak: "", stop: "", wait: "", save: "", next: "", saved: "" },
+    "ta-IN": { name: "தமிழ் Tamil", speak: "தட்டி விலையைச் சொல்லுங்கள்", stop: "நிறுத்த தட்டவும்", wait: "செயலாக்கம்…", save: "சேமி", next: "அடுத்த விலை", saved: "சேமிக்கப்பட்டது", fresh: "புத்துணர்வு சோதனை", expiry: "காலாவதி தேதி" },
+    "hi-IN": { name: "हिन्दी Hindi", speak: "टैप करें और दाम बोलें", stop: "रोकने के लिए टैप करें", wait: "प्रोसेस हो रहा है…", save: "सेव करें", next: "अगला दाम", saved: "सेव हो गया", fresh: "ताज़गी जाँचें", expiry: "एक्सपायरी देखें" },
+    "te-IN": { name: "తెలుగు Telugu", speak: "నొక్కి ధర చెప్పండి", stop: "ఆపడానికి నొక్కండి", wait: "ప్రాసెస్ అవుతోంది…", save: "సేవ్ చేయండి", next: "తదుపరి ధర", saved: "సేవ్ అయింది", fresh: "తాజాదనం చూడండి", expiry: "గడువు తేదీ చూడండి" },
+    "en-IN": { name: "English", speak: "", stop: "", wait: "", save: "", next: "", saved: "", fresh: "", expiry: "" },
   };
   const EXAMPLES = {
     "ta-IN": "e.g. “thakkali kilo muppadhu rooba”",
@@ -92,6 +92,9 @@
     setError("speakErr", "");
     $("status").textContent = "";
     $("micHint").textContent = EXAMPLES[state.lang] || "";
+    fillItemList($("itemList"), state.lang);
+    $("checkFresh").textContent = bi("📷 Check freshness", "fresh");
+    $("scanExpiry").textContent = bi("📦 Scan expiry", "expiry");
     if (!window.MediaRecorder || !navigator.mediaDevices) {
       setError("speakErr", "This browser can't record audio. Use “Type the price instead”.");
       $("mic").disabled = true;
@@ -218,7 +221,7 @@
   $("redo").onclick = enterSpeak;
 
   $("save").onclick = async () => {
-    const item = $("fItem").value.trim().toLowerCase();
+    const item = normalizeItem($("fItem").value);
     const price = Number($("fPrice").value);
     const qtyRaw = $("fQty").value.trim();
     const qty = qtyRaw === "" ? null : Number(qtyRaw);
@@ -239,6 +242,92 @@
       $("save").disabled = false;
     }
   };
+
+  // ---------- Photo checks (Part 2 steps 3-4) ----------
+  // Pick/take a photo -> shrink to max 1024 px JPEG (saves upload time and Bedrock credits)
+  // -> POST /upload-url -> PUT to S3 -> POST /inspect -> show the badge. The board shows it within 20 s.
+  const MAX_PHOTO_PX = 1024;
+
+  function shrinkPhoto(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, MAX_PHOTO_PX / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.naturalWidth * scale);
+        canvas.height = Math.round(img.naturalHeight * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("couldn't read the photo"))), "image/jpeg", 0.8);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("couldn't open the photo")); };
+      img.src = url;
+    });
+  }
+
+  function badgeText(b) {
+    if (b.mode === "packaged") {
+      const name = titleCase(b.item);
+      if (b.expired) return "⛔ " + name + ": expired (" + b.expDate + "). Do not sell.";
+      if (b.nearExpiry) return "⏳ " + name + ": " + b.label + " (" + b.expDate + ").";
+      if (b.expDate) return "📦 " + name + ": good until " + b.expDate + ".";
+      return "📦 " + name + ": couldn't read the expiry date. Try a closer, sharper photo of the date.";
+    }
+    const grade = b.grade ? "Grade " + b.grade + " · " : "";
+    const hrs = b.bestWithinHrs != null ? " Best within " + b.bestWithinHrs + " h." : "";
+    const local = localName(b.item, state.lang.slice(0, 2));
+    return "🥬 " + titleCase(b.item) + (local ? " (" + local + ")" : "") + ": " + grade + (b.label || "checked") + "." + hrs;
+  }
+
+  function startPhoto(mode) {
+    if (state.busy) return;
+    setError("photoErr", "");
+    const item = normalizeItem($("pItem").value);
+    if (item.includes("#")) return setError("photoErr", "Item name can't contain #.");
+    if (mode === "produce" && !item) {
+      $("pItem").focus();
+      return setError("photoErr", "Type the item first (e.g. tomato), so the badge goes under the right price.");
+    }
+    const input = mode === "produce" ? $("photoFresh") : $("photoExpiry");
+    input.value = "";
+    input.click();
+  }
+
+  async function sendPhoto(file, mode) {
+    if (!file) return;
+    state.busy = true;
+    $("checkFresh").disabled = $("scanExpiry").disabled = true;
+    $("photoResult").classList.add("hidden");
+    setError("photoErr", "");
+    try {
+      $("photoStatus").textContent = "Preparing photo…";
+      const blob = await shrinkPhoto(file);
+      $("photoStatus").textContent = "Uploading…";
+      const up = await api("POST", "/upload-url", { kind: "image", contentType: "image/jpeg" });
+      const put = await fetch(up.url, { method: "PUT", headers: { "Content-Type": up.contentType || "image/jpeg" }, body: blob });
+      if (!put.ok) throw new Error("upload failed (" + put.status + ")");
+      $("photoStatus").textContent = "Checking… ~5–15 s";
+      const item = normalizeItem($("pItem").value);
+      const res = await api("POST", "/inspect", {
+        marketId: market, stallId: state.stall, item: item || null, imageKey: up.key, mode,
+      });
+      $("photoResult").textContent = badgeText(res.badge) + " It's on the board now.";
+      $("photoResult").classList.remove("hidden");
+      $("photoStatus").textContent = "";
+    } catch (e) {
+      setError("photoErr", "Sorry: " + e.message + ". Try again.");
+      $("photoStatus").textContent = "";
+    } finally {
+      state.busy = false;
+      $("checkFresh").disabled = $("scanExpiry").disabled = false;
+    }
+  }
+
+  $("checkFresh").onclick = () => startPhoto("produce");
+  $("scanExpiry").onclick = () => startPhoto("packaged");
+  $("photoFresh").onchange = (e) => sendPhoto(e.target.files[0], "produce");
+  $("photoExpiry").onchange = (e) => sendPhoto(e.target.files[0], "packaged");
 
   // ---------- Done ----------
   function showDone(item, price, unit, res) {

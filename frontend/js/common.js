@@ -42,6 +42,45 @@
     return (n && n[lang]) || "";
   }
 
+  // Words vendors may type in English letters (romanized Tamil / Hindi / Telugu) -> English key.
+  const ROMAN = {
+    tomato: ["thakkali", "takkali", "tamatar", "tamata", "tomatoes"],
+    onion: ["vengayam", "venkayam", "pyaz", "pyaaz", "kanda", "ullipaya", "onions"],
+    potato: ["urulaikizhangu", "urulai", "aloo", "alu", "bangaladumpa", "potatoes"],
+    spinach: ["keerai", "palak", "palakura"],
+    coriander: ["kothamalli", "kothamali", "dhaniya", "dhania", "kottimeera", "cilantro"],
+    brinjal: ["kathirikai", "kathrikai", "baingan", "vankaya", "eggplant", "brinjals"],
+    carrot: ["gajar", "carrots"],
+    banana: ["vazhaipazham", "valaipalam", "kela", "arati", "bananas"],
+  };
+  const ITEM_LOOKUP = {};
+  for (const [en, names] of Object.entries(ITEM_NAMES)) {
+    ITEM_LOOKUP[en] = en;
+    for (const local of Object.values(names)) ITEM_LOOKUP[local.normalize("NFC")] = en;
+  }
+  for (const [en, words] of Object.entries(ROMAN)) for (const w of words) ITEM_LOOKUP[w] = en;
+  ITEM_LOOKUP["प्याज".normalize("NFC")] = "onion"; // without the nukta
+
+  // "தக்காளி" / "Tamatar " / "tomato" -> "tomato". Unknown words come back lowercased as typed.
+  function normalizeItem(text) {
+    // NFC: phones can type letters like "ज़" as one or two code points.
+    const s = String(text || "").normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
+    return ITEM_LOOKUP[s] || s;
+  }
+
+  // Fill a <datalist> with English values labelled in the vendor's language ("tomato" · தக்காளி).
+  function fillItemList(datalist, lang) {
+    const short = String(lang || "").slice(0, 2);
+    datalist.replaceChildren();
+    for (const en of Object.keys(ITEM_NAMES)) {
+      const o = document.createElement("option");
+      o.value = en;
+      const local = ITEM_NAMES[en][short];
+      if (local) o.label = local + " · " + en;
+      datalist.append(o);
+    }
+  }
+
   function titleCase(s) {
     return String(s || "").replace(/\b\w/g, (c) => c.toUpperCase());
   }
@@ -68,5 +107,5 @@
     return m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago";
   }
 
-  window.MP = { api, param, marketId, localName, titleCase, el, agoText };
+  window.MP = { api, param, marketId, localName, normalizeItem, fillItemList, titleCase, el, agoText };
 })();

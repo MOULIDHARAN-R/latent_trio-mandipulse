@@ -7,6 +7,10 @@ Parameters:
     Type: String
     Default: amazon.nova-lite-v1:0
     Description: Bedrock model for voice-text extraction (switch to au.anthropic.claude-haiku-5-5 when access is granted)
+  VisionModelId:
+    Type: String
+    Default: amazon.nova-lite-v1:0
+    Description: Bedrock model for photo checks (Nova Lite reads images; switch to a Claude Geo profile when access is granted)
 
 Globals:
   Function:
@@ -180,6 +184,34 @@ Resources:
           Properties:
             ScheduleExpression: rate(15 minutes)
             Description: MandiPulse fog check on feeder highways
+
+  # ---------- Photo checks: freshness + expiry badges (Part 2 steps 3-4) ----------
+  InspectFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.inspect_photo.handler
+      Timeout: 29          # vision is slower than text; HTTP API gives up at 30 s
+      MemorySize: 512
+      Environment:
+        Variables:
+          VISION_MODEL_ID: !Ref VisionModelId
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref MediaBucket
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MandiPulseTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource: "*"
+      Events:
+        Inspect:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MandiPulseApi
+            Path: /inspect
+            Method: POST
 
 Outputs:
   ApiUrl:
