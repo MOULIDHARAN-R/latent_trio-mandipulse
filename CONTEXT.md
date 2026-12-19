@@ -654,8 +654,14 @@ Post ✅ in the group when done.
   - Live test on the throwaway market `test-c` (rows deleted afterwards): stalls at 28 / 30 / 32 / **99** → band ₹29-31, median 30, n=4, the 99 is dropped by the IQR filter and returns `priceWarning: true`. `GET /board/test-c` showed the band with `unit: "kg"`. Bad input returns 400.
   - Gotcha: on Windows, put Python 3.12 first on PATH for `sam build` (`$env:PATH = "<...>\Python312;" + $env:PATH` in PowerShell).
 
-### Next for Member A (start of Part 1)
-Finish the open setup items above, then do Part 1 step 2 yourself, because B and C build on it:
+### Next for Member A: Part 1 step 5 (`scripts/seed.py`), as of Dec 19, 3:40 PM IST
+Steps 2 and 4 are done + pushed; step 3 code is deployed (B still has to run `scripts/smoke_voice.py` and mark the row done). Now:
+1. `git pull`, then write `scripts/seed.py`: the `MARKET#demo` / `META` row ("Thiruparankundram Sunday Sandhai", Madurai, lat/lon, 3 highway `feederPoints`) and about 6 stalls × 5 items of prices for **today (IST)**.
+2. Easiest way to get correct bands: POST each price to the live `/prices` endpoint (it saves the PRICE row and recomputes `BAND#<item>`), so no band math is duplicated. Use `unit: "bunch"` for greens like spinach/coriander, `kg` for the rest. Keep a realistic spread so the IQR range is not flat.
+3. Data is per day (`MKT#demo#<yyyy-mm-dd>`), so the script must be re-run on the demo/recording day. Make it safe to run twice.
+4. Done when `GET /board/demo` shows the market name and about 5 items with low/high/median/n. Then update your row + status log, commit + push, and hand over step 6 to B.
+
+Older setup notes for A (done unless marked):
 1. ~~Create `member-b` / `member-c`~~ (done). Invite them on GitHub if not done, send the 12.2 handover message.
 2. (Optional) Hindi Transcribe test, then delete the test bucket.
 3. ~~Check laptop tools~~ (done): `git --version`, `python --version`, `aws --version`, `sam --version`, `aws sts get-caller-identity`.
