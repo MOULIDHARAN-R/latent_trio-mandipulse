@@ -20,7 +20,7 @@
 | Setup | 0 | AWS account, IAM users, budget, repo, Bedrock/Transcribe/Open-Meteo tests | A | done + pushed (Dec 18) |
 | 1 | 1 | Repo + `.gitignore` + CONTEXT.md committed | A | done + pushed (Dec 18) |
 | 1 | 2 | SAM skeleton: table, bucket, HTTP API, `getBoard` (`template.yaml`) | A | done + pushed (Dec 18) |
-| 1 | 3 | `/upload-url`, `/voice`, `/voice/{jobId}` (Transcribe batch + Bedrock extraction) | B | todo |
+| 1 | 3 | `/upload-url`, `/voice`, `/voice/{jobId}` (Transcribe batch + Bedrock extraction) | B | in progress (Member B, Dec 19): code + 20 offline tests done; `sam deploy` + live smoke test pending |
 | 1 | 4 | `/prices` + `pricing.py` (IQR band) + full `/board/{marketId}` | C | todo |
 | 1 | 5 | `scripts/seed.py` demo market data | A | todo |
 | 1 | 6 | `vendor.html` (mic → confirm → save) + `board.html` (auto-refresh) | B | todo |
@@ -636,6 +636,13 @@ Post ✅ in the group when done.
   - **ApiUrl:** `https://qlerd8uuwl.execute-api.ap-southeast-2.amazonaws.com`
   - `GET /board/demo` returns HTTP 200 with `{"market":{"id":"demo"},"mode":"NORMAL","fog":null,"items":[],"badges":[],"clearance":[],...}` (empty until `seed.py` runs).
   - Gotcha: `sam build` needs **Python 3.12** on the laptop (it refused 3.13). Install it (`winget install Python.Python.3.12`) and put it first on PATH, or use `sam build --use-container` with Docker.
+
+- **Part 1 step 3 CODE WRITTEN (Member B, Dec 19).** Not deployed yet. Files: `backend/handlers/get_upload_url.py`, `start_voice.py`, `get_voice.py`; `backend/lib/bedrock.py`, `prompts.py`, `http.py`; 3 new functions + IAM in `template.yaml`; `scripts/test_voice.py` (offline, 20 tests pass: `python scripts/test_voice.py`); `scripts/smoke_voice.py` (live end-to-end test).
+  - `POST /upload-url` -> `{url, key, contentType}`. Key is `audio/<uuid>.<ext>` or `images/<uuid>.<ext>`. **The browser PUT must send the same `Content-Type` header** it asked for (e.g. `audio/webm`; a `;codecs=opus` suffix is stripped when signing, so send plain `audio/webm`). Allowed audio: webm, ogg, mp4, m4a, mp3, wav, flac. Images: jpeg, png, webp.
+  - `POST /voice` accepts `lang` as `ta-IN`/`hi-IN`/`te-IN`/`en-IN` or short `ta`/`hi`/`te`/`en`. All four of marketId, stallId, lang, audioKey are required. Starts a Transcribe batch job (jobId = 32-char hex), transcript lands in `transcripts/<jobId>.json` in the media bucket.
+  - `GET /voice/{jobId}` -> `{status:"IN_PROGRESS"}` | `{status:"FAILED", reason}` | `{status:"COMPLETED", transcript, extracted:{item,qty,unit,price,confidence}|null}`. If Bedrock fails, `extracted` is null and `extractError` is set (the page must then show the typed form prefilled with the transcript). Clean results are cached in S3 `results/<jobId>.json`, so polling never calls Bedrock twice. Unit is normalized to kg/g/piece/bunch/dozen/litre/packet (unknown becomes kg). Items are lowercase English.
+  - The extraction prompt has 3 extra hint lines versus the section 6.3 base prompt (rupee sign/rooba = price, "kilo" with no quantity = qty null, thakkali/vengayam/kothamalli map). Based on the Dec 18 Nova Lite tests.
+  - Bedrock IAM is `bedrock:InvokeModel` on `*`, so switching `TextModelId` to the Haiku Geo profile needs no IAM change.
 
 ### Next for Member A (start of Part 1)
 Finish the open setup items above, then do Part 1 step 2 yourself, because B and C build on it:
