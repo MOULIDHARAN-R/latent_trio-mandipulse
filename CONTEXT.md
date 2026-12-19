@@ -26,7 +26,7 @@
 | 1     | 5    | `scripts/seed.py` demo market data                                                  | A                   | done + pushed (Dec 19)                                                                               |
 | 1     | 6    | `vendor.html` (mic → confirm → save) + `board.html` (auto-refresh)                  | A (took over from B) | done + pushed (Dec 19)                                                                               |
 | 1     | 7    | Amplify deploy + phone test in Tamil and Hindi (Part 1 checkpoint)                  | C                   | done + pushed (Dec 19)                                                                               |
-| 2     | 1-2  | Fog engine + `refreshFog` + 15-min schedule + demo override; cold-wave hint         | A                   | todo                                                                                                 |
+| 2     | 1-2  | Fog engine + `refreshFog` + 15-min schedule + demo override; cold-wave hint         | A                   | done + pushed (Dec 19)                                                                               |
 | 2     | 3-4  | `/inspect` produce (freshness) + packaged (expiry) + vendor photo buttons           | C                   | todo                                                                                                 |
 | 2     | 5    | UI polish pass (outsider tests the vendor page, fix what confuses them)             | B                   | todo                                                                                                 |
 | 2     | 6    | Feature freeze 11 PM Sat                                                            | all                 | todo                                                                                                 |
@@ -739,13 +739,24 @@ Post ✅ in the group when done.
     - Board `demo` tomato after both: ₹29-32/kg, median 30, n=8 (6 seed stalls + 2 phone stalls), within the 20 s refresh.
   - Not tested: iPhone Safari (mp4 audio), Telugu.
 
-### Next: Part 2 step 1 (fog engine), as of Dec 19, 4:20 PM IST
-Part 1 is done (checkpoint passed, live on Amplify). Part 2 owners (agreed Dec 19): **A** steps 1-2 (fog + cold wave), **C** steps 3-4 (`/inspect` + vendor photo buttons), **B** step 5 (UI polish). Feature freeze is 11 PM Sat. Next owner: `git pull`, then:
-1. `backend/lib/fog.py` (section 6.2): for each `feederPoints` entry on `MARKET#demo` / `META`, call Open-Meteo, take the **minimum visibility over the next 3 hours**, and map it to the multiplier (< 200 m → 1.15, 200-1000 m → 1.07, else 1.00).
-2. `refreshFog` Lambda + EventBridge Scheduler every 15 min (in `template.yaml`) writes `MKT#<marketId>#<date>` / `ALERT#FOG` with `minVisibilityM, worstPoint, multiplier, active, message, checkedAt`, plus the temperature and `coldMessage` when it is below 10 °C (Part 2 step 2).
-3. **`board.js` already shows `fog.message` (when `fog.active`) and `fog.coldMessage`, so `refreshFog` only needs to write those fields on `ALERT#FOG`; no frontend change needed.** `pricing.fog_multiplier()` already reads `active` + `multiplier`, but bands only recompute on the next `/prices` POST, so `refreshFog` should also call `pricing.recompute_band()` for each item that has a BAND row when the multiplier changes.
-4. Demo override (`simulateFog=150`, env flag or admin call), shown on screen as **"simulated fog for demo"**.
-5. Done when the board shows the fog banner and a widened tomato upper band. Frontend changes need `py -3.12 scripts/deploy_frontend.py` to go live.
+- **Part 2 steps 1-2 DONE: fog engine + cold-wave hint (Member A, Dec 19, ~5 PM IST).** Deployed with `sam build && sam deploy` (same stack and ApiUrl). No frontend change was needed.
+  - Files: `backend/lib/fog.py` (Open-Meteo fetch + pure `assess()`: minimum visibility over the next 3 h across all `feederPoints` → < 200 m ×1.15 dense, 200-1000 m ×1.07 moderate, else ×1.00; minimum temperature < 10 °C → `coldMessage`), `backend/handlers/refresh_fog.py`, `RefreshFogFunction` in `template.yaml` (timeout 30 s, env `MARKET_IDS=demo`, DynamoDB CRUD, **EventBridge Scheduler `rate(15 minutes)`**, schedule `RefreshFogFunctionEvery15Min` ENABLED; new stack output `RefreshFogFunctionName`), `scripts/fog_demo.py`, `scripts/test_fog.py` (offline, 12 tests pass: `py -3.12 scripts/test_fog.py`).
+  - `ALERT#FOG` row fields: `minVisibilityM, worstPoint, multiplier, active, message, minTempC, coldMessage, simulated, simulatedUntil` (only while simulating), `checkedAt`. `active` = multiplier > 1 (cold alone doesn't change prices). When the effective multiplier changes, refreshFog **recomputes every `BAND#<item>` for today**, so the board widens or shrinks straight away. If Open-Meteo is unreachable, the old alert is kept.
+  - `pricing.fog_multiplier()` now uses a consistent read (so the recompute sees the alert that was just written). `test_pricing.py`'s fake table accepts that kwarg, and all 16 tests still pass.
+  - **Demo override = direct Lambda invoke, no public URL** (DECISION Dec 19: an open `?simulateFog=` endpoint would let anyone put fog on the live board). Uses your own AWS CLI login:
+    - `py -3.12 scripts/fog_demo.py on` → dense fog 150 m for 120 min. Options: `--vis 600` (moderate), `--cold 8` (cold-wave hint too), `--minutes 30`.
+    - `py -3.12 scripts/fog_demo.py off` → ends the simulation and re-checks real weather now. `check` = same as the schedule.
+    - Banners start with **"Simulated fog for demo:"** / "Simulated for demo:", as section 6.2 requires. A simulation survives the 15-min schedule until `simulatedUntil`, so it won't vanish mid-recording.
+  - Live test (Dec 19, Madurai real weather: ~17 km visibility, 25.6 °C, so no alert): `on --cold 8` → board on Amplify showed both banners, every item tagged "🌫️ fog-adjusted", tomato ₹29-32 → **₹29-36**/kg (only the upper bound moves), onion ₹43-46 → ₹43-52. `check` during the simulation was skipped; `off` restored ₹29-32 and `active: false`. **The demo market is left with simulation OFF.**
+  - Cost: about 2,900 Lambda runs/month + 3 Open-Meteo calls each (free, no key). Within the free tier.
+
+### Next: Part 2 steps 3-4 (Member C), as of Dec 19, ~5 PM IST
+Part 2 owners (agreed Dec 19): **A** steps 1-2 (done), **C** steps 3-4 (`/inspect` + vendor photo buttons), **B** step 5 (UI polish). Feature freeze is 11 PM Sat. C: `git pull`, then:
+1. `POST /inspect` (section 5): `{marketId, stallId, item, imageKey, mode: "produce"|"packaged"}` → Bedrock vision (`VISION_MODEL_ID`, Nova Lite as stand-in until Claude access) with the section 6.3 prompts → write `BADGE#<stallId>#<item>` (section 4 fields) → return `{badge}`. Packaged: set `nearExpiry` (exp - today <= 2 days) and `expired` (exp < today).
+2. Photo upload already works: `POST /upload-url` with `{kind: "image", contentType: "image/jpeg"}` (jpeg/png/webp), then PUT. Keep photos small (resize in the browser, e.g. max 1024 px) to protect credits.
+3. **`board.js` already renders badge chips** from `GET /board` `badges[]`, matched by `item`: produce uses `grade` (A/B/C; C shows amber) + `label`, packaged uses `expired` (red "Do not sell") / `nearExpiry` / `expDate`. So write those field names and the board needs no change.
+4. Vendor page: add "📷 Check freshness" / "📦 Scan expiry" buttons (`<input type="file" accept="image/*" capture="environment">`). Then re-deploy the frontend with `py -3.12 scripts/deploy_frontend.py`.
+5. Done when the board shows a freshness badge on one stall and a near-expiry badge on one packet (Part 2 "done when"). To show the fog part in the same shot: `py -3.12 scripts/fog_demo.py on`, then `off` afterwards.
 
 Older setup notes for A (done unless marked):
 

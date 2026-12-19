@@ -160,6 +160,27 @@ Resources:
             Path: /prices
             Method: POST
 
+  # ---------- Fog engine + cold-wave hint (Part 2 steps 1-2) ----------
+  # No HTTP route: the demo override is a direct Lambda invoke (scripts/fog_demo.py), so the public
+  # can't switch fog on. Open-Meteo is free and needs no key.
+  RefreshFogFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.refresh_fog.handler
+      Timeout: 30
+      Environment:
+        Variables:
+          MARKET_IDS: demo
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MandiPulseTable
+      Events:
+        Every15Min:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(15 minutes)
+            Description: MandiPulse fog check on feeder highways
+
 Outputs:
   ApiUrl:
     Description: Base URL of the MandiPulse HTTP API
@@ -168,3 +189,5 @@ Outputs:
     Value: !Ref MandiPulseTable
   MediaBucketName:
     Value: !Ref MediaBucket
+  RefreshFogFunctionName:
+    Value: !Ref RefreshFogFunction

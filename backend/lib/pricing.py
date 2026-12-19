@@ -101,7 +101,8 @@ def load_entries(market_id, item, date=None):
 
 def fog_multiplier(market_id, date=None):
     """Multiplier from today's ALERT#FOG row (written by the fog engine in Part 2). 1.0 if none."""
-    alert = table().get_item(Key={"PK": day_pk(market_id, date), "SK": "ALERT#FOG"}).get("Item")
+    alert = table().get_item(Key={"PK": day_pk(market_id, date), "SK": "ALERT#FOG"},
+                             ConsistentRead=True).get("Item")   # refreshFog recomputes right after writing it
     if not alert or not alert.get("active"):
         return 1.0
     return max(1.0, float(alert.get("multiplier") or 1))

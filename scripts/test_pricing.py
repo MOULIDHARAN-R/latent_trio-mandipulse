@@ -42,7 +42,7 @@ class FakeTable:
     def put_item(self, Item):
         self.rows[(Item["PK"], Item["SK"])] = dict(Item)
 
-    def get_item(self, Key):
+    def get_item(self, Key, **kwargs):
         row = self.rows.get((Key["PK"], Key["SK"]))
         return {"Item": row} if row else {}
 
