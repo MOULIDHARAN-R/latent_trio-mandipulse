@@ -2,47 +2,174 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MandiPulse · Price board</title>
-  <meta name="description" content="Live fair-price board for today's market.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MandiPulse · Live price board</title>
+  <meta name="description" content="Live fair-price board for India's weekly markets with highway fog alerts and AI-assisted freshness and expiry badges.">
+  <meta name="theme-color" content="#f6f3ec">
+  <meta property="og:title" content="MandiPulse · Live price board">
+  <meta property="og:description" content="Today's fair-price ranges reported by stalls, with highway fog alerts and freshness checks.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="assets/fonts/public-sans/font.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div class="wrap">
-    <header class="top">
-      <div>
-        <h1>MandiPulse</h1>
-        <div id="market" class="muted small">Loading market…</div>
+  <div class="shell">
+    <header class="topbar">
+      <a class="skip-link" href="#main">Skip to prices</a>
+      <div class="brand-group">
+        <a class="brand-link" href="index.html" id="homeLink" aria-label="MandiPulse home">
+          <span class="brand-mark" id="brandMark"></span>
+          <span class="brand-word">MandiPulse</span>
+        </a>
+        <div class="brand-stack">
+          <div id="market" class="brand-market">Loading market…</div>
+        </div>
       </div>
-      <div class="sub">
-        <div>Today's fair prices</div>
-        <div id="updated">&nbsp;</div>
-      </div>
+      <nav class="topbar-nav" aria-label="Primary">
+        <a class="nav-link" href="board.html" id="boardNavLink" aria-current="page">Price board</a>
+        <a class="nav-link" href="vendor.html" id="vendorLink">
+          <span data-icon="mic" data-size="16"></span>
+          <span>Vendor entry</span>
+        </a>
+      </nav>
     </header>
 
-    <div id="banners"></div>
+    <main id="main">
+      <div class="board-title-row">
+        <h1 class="board-heading">Today’s fair prices</h1>
+        <div class="live-pill">
+          <span id="liveDot" class="live-dot" aria-hidden="true"></span>
+          <span id="updated">Loading…</span>
+          <button id="refreshBtn" class="btn btn--icon btn--ghost" type="button" aria-label="Refresh prices now" title="Refresh prices">
+            <span data-icon="refresh-cw" data-size="16" id="refreshIcon"></span>
+          </button>
+        </div>
+      </div>
 
-    <section id="clearance" class="hidden">
-      <h2>⚡ Evening clearance</h2>
-      <ul id="clearList" class="items"></ul>
-    </section>
+      <div class="board-controls">
+        <div class="seg" role="group" aria-label="Item name language" id="langSeg">
+          <button type="button" data-lang="ta" aria-pressed="true">தமிழ்</button>
+          <button type="button" data-lang="hi" aria-pressed="false">हिन्दी</button>
+          <button type="button" data-lang="te" aria-pressed="false">తెలుగు</button>
+          <button type="button" data-lang="en" aria-pressed="false">English</button>
+        </div>
+        <div class="filter-wrap hidden" id="filterWrap">
+          <span data-icon="search" data-size="16"></span>
+          <input id="filterInput" class="filter-input" type="search" placeholder="Search produce" autocomplete="off" aria-label="Filter items by English or local name">
+          <button id="filterClear" class="filter-clear hidden" type="button" aria-label="Clear search">
+            <span data-icon="x" data-size="16"></span>
+          </button>
+        </div>
+      </div>
 
-    <ul id="items" class="items"></ul>
-    <div id="empty" class="empty hidden">No prices reported yet today.</div>
+      <div id="error" class="note err hidden" role="alert">
+        <span data-icon="triangle-alert" data-size="18"></span>
+        <div class="note-body" id="errorText"></div>
+        <button id="retryBtn" class="btn btn--ghost" type="button">Retry</button>
+      </div>
 
-    <section id="packaged" class="hidden">
-      <h2>📦 Packaged goods checked</h2>
-      <ul id="packList" class="items"></ul>
-    </section>
-    <div id="error" class="note err hidden"></div>
+      <div id="banners" class="banners"></div>
+      <div id="weatherStrip" class="weather-strip hidden" aria-label="Feeder highway weather"></div>
 
-    <footer class="foot">
-      <p>Price range = the middle of what stalls here report today. "n stalls" = how many reported.</p>
-      <p>Badges are an AI-assisted visual check, not a lab test.</p>
+      <div class="board-grid">
+        <div class="board-main">
+          <section id="clearance" class="section-block hidden" style="margin-top:0;margin-bottom:24px" aria-labelledby="clearHeading">
+            <h2 id="clearHeading" class="section-head">
+              <span data-icon="zap" data-size="18"></span>
+              <span>Evening clearance</span>
+            </h2>
+            <div class="ledger">
+              <ul id="clearList" class="items"></ul>
+            </div>
+          </section>
+
+          <div class="summary-strip" id="summaryStrip">
+            <div class="summary-stats" id="summaryStats">Loading today’s stalls…</div>
+            <div class="xs muted" id="refreshHint">Auto-refreshes every 20 s</div>
+          </div>
+
+          <div class="ledger" id="ledgerBox">
+            <div class="ledger-head" aria-hidden="true">
+              <div>Produce &amp; reports</div>
+              <div>Fair range spread</div>
+              <div class="right">Fair range</div>
+            </div>
+            <ul id="items" class="items">
+              <li class="item-row muted small" id="loadingRow">Fetching today’s fair-price ranges…</li>
+            </ul>
+            <div id="empty" class="empty-state hidden">
+              <span data-icon="scale" data-size="28"></span>
+              <p id="emptyMsg">No prices reported yet today.</p>
+              <a id="emptyVendorLink" class="btn btn--primary" href="vendor.html">Report the first price</a>
+              <button id="emptyClearBtn" class="btn hidden" type="button">Clear search</button>
+            </div>
+          </div>
+
+          <section id="packaged" class="section-block hidden" aria-labelledby="packHeading">
+            <h2 id="packHeading" class="section-head">
+              <span data-icon="package" data-size="18"></span>
+              <span>Packaged goods checked</span>
+            </h2>
+            <div class="ledger">
+              <ul id="packList" class="items"></ul>
+            </div>
+          </section>
+        </div>
+
+        <aside class="rail" aria-label="Market weather and methodology">
+          <section class="rail-panel" id="weatherPanel" aria-labelledby="weatherHeading">
+            <h2 id="weatherHeading" class="rail-title">
+              <span data-icon="cloud-fog" data-size="18"></span>
+              <span>Feeder highway watch</span>
+            </h2>
+            <div id="weatherBody" class="small muted">Checking Open-Meteo highway visibility…</div>
+          </section>
+
+          <section class="rail-panel" aria-labelledby="howHeading">
+            <h2 id="howHeading" class="rail-title">
+              <span data-icon="info" data-size="18"></span>
+              <span>How to read this board</span>
+            </h2>
+            <ul class="how-list">
+              <li>
+                <span data-icon="scale" data-size="15"></span>
+                <span><strong>Fair range</strong> is the middle half (IQR) of latest stall prices, dropping extreme outliers. Only one unit per item is shown.</span>
+              </li>
+              <li>
+                <span data-icon="cloud-fog" data-size="15"></span>
+                <span><strong>Fog heuristic</strong> widens only the upper bound when 3-hour visibility drops (×1.07 moderate, ×1.15 dense). Not a prediction model.</span>
+              </li>
+              <li>
+                <span data-icon="shield-check" data-size="15"></span>
+                <span><strong>Badges</strong> are an AI-assisted visual check from vendor photos, not a lab test. Select any badge to see reasons or printed dates.</span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="rail-panel" aria-labelledby="sellHeading">
+            <h2 id="sellHeading" class="rail-title">
+              <span data-icon="store" data-size="18"></span>
+              <span>Selling at this market?</span>
+            </h2>
+            <p class="small ink-2" style="margin:0 0 12px">Speak your price in Tamil, Hindi, Telugu or English and snap a quick freshness or expiry check.</p>
+            <a id="railVendorLink" class="btn btn--primary btn--block" href="vendor.html">
+              <span data-icon="mic" data-size="17"></span>
+              <span>Post a price</span>
+            </a>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="site-foot">
+      <p>MandiPulse · Team Latent Squad · Live data from participating stalls and Open-Meteo.</p>
+      <p>Badges are an AI-assisted visual check, not a lab test. Type: Public Sans (OFL). Icons: Lucide (ISC).</p>
     </footer>
   </div>
 
   <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
   <script src="js/common.js"></script>
   <script src="js/board.js"></script>
 </body>
