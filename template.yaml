@@ -5,12 +5,12 @@ Description: MandiPulse - voice-first, fog-aware fair-price board (AWS Winter Ha
 Parameters:
   TextModelId:
     Type: String
-    Default: amazon.nova-lite-v1:0
-    Description: Bedrock model for voice-text extraction (switch to au.anthropic.claude-haiku-5-5 when access is granted)
+    Default: au.anthropic.claude-haiku-4-5-20251001-v1:0
+    Description: Bedrock model for voice-text extraction (Claude Haiku 4.5, AU profile; Haiku 5.5 still denied; fallback amazon.nova-lite-v1:0)
   VisionModelId:
     Type: String
-    Default: amazon.nova-lite-v1:0
-    Description: Bedrock model for photo checks (Nova Lite reads images; switch to a Claude Geo profile when access is granted)
+    Default: au.anthropic.claude-haiku-4-5-20251001-v1:0
+    Description: Bedrock model for photo checks (Claude Haiku 4.5, AU profile; fallback amazon.nova-lite-v1:0 or amazon.nova-pro-v1:0)
 
 Globals:
   Function:
