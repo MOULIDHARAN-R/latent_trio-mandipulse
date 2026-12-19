@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MandiPulse · Voice-first fair-price board</title>
+  <meta name="description" content="Speak a produce price in your language and publish it to a live, fog-aware fair-price board with AI-assisted freshness and expiry checks.">
+  <meta name="theme-color" content="#f6f3ec">
+  <meta property="og:title" content="MandiPulse · Voice-first fair-price board">
+  <meta property="og:description" content="Live fair prices, highway fog alerts, and AI-assisted freshness and expiry checks for India's weekly markets.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="assets/fonts/public-sans/font.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="skip-link" href="#main">Skip to content</a>
+      <div class="brand-group">
+        <a class="brand-link" href="index.html" id="homeLink" aria-label="MandiPulse home">
+          <span class="brand-mark" id="brandMark"></span>
+          <span class="brand-word">MandiPulse</span>
+        </a>
+        <div class="brand-stack">
+          <div class="brand-market">AWS Winter Hacks 2026</div>
+        </div>
+      </div>
+      <nav class="topbar-nav" aria-label="Primary">
+        <a class="nav-link" href="board.html" id="navBoard">Price board</a>
+        <a class="nav-link" href="vendor.html" id="navVendor">Vendor entry</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="gate-hero" aria-labelledby="heroTitle">
+        <div>
+          <h1 id="heroTitle" class="gate-title">Live fair prices for weekly markets</h1>
+          <p class="gate-lead">Vendors speak a price in Tamil, Hindi, Telugu or English while weighing. Shoppers open one board for fair-price ranges, highway fog alerts, and AI-assisted freshness and expiry checks.</p>
+          <div class="gate-actions">
+            <a id="ctaBoard" class="btn btn--primary btn--lg" href="board.html">
+              <span>Open live board</span>
+              <span data-icon="arrow-right" data-size="18"></span>
+            </a>
+            <a id="ctaVendor" class="btn btn--lg" href="vendor.html">
+              <span data-icon="mic" data-size="18"></span>
+              <span>Post a vendor price</span>
+            </a>
+          </div>
+          <div class="gate-meta">
+            <button id="copyBtn" class="copy-btn" type="button">
+              <span data-icon="copy" data-size="15" id="copyIcon"></span>
+              <span id="copyLabel">Copy board link</span>
+            </button>
+            <span id="marketCaption">Demo market: Thiruparankundram Sunday Sandhai</span>
+          </div>
+        </div>
+
+        <aside class="snapshot" aria-label="Live market snapshot">
+          <div class="snapshot-head">
+            <span id="snapMarket" class="snapshot-market">Loading live market…</span>
+            <span class="live-pill">
+              <span id="snapDot" class="live-dot" aria-hidden="true"></span>
+              <span id="snapStatus">Live</span>
+            </span>
+          </div>
+          <div id="snapWeather" class="snapshot-weather">
+            <span data-icon="cloud-fog" data-size="15"></span>
+            <span>Checking highway visibility…</span>
+          </div>
+          <ul id="snapList" class="snapshot-list">
+            <li class="snapshot-row"><span class="muted small">Fetching today’s price ranges…</span></li>
+          </ul>
+          <div class="snapshot-foot">
+            <span id="snapCount" class="tnum">—</span>
+            <a id="snapLink" href="board.html" style="font-weight:600">Full board →</a>
+          </div>
+        </aside>
+      </section>
+
+      <section class="how-section" aria-labelledby="howTitle">
+        <h2 id="howTitle">How MandiPulse works</h2>
+        <ul class="how-rows">
+          <li class="how-row">
+            <span data-icon="mic" data-size="20"></span>
+            <h3>Voice price entry</h3>
+            <p>Pick a language once, tap the microphone and speak naturally for up to 15 seconds. Amazon Transcribe converts speech to text and Bedrock extracts the item, unit and price for vendor confirmation.</p>
+          </li>
+          <li class="how-row">
+            <span data-icon="cloud-fog" data-size="20"></span>
+            <h3>Fog-aware fair ranges</h3>
+            <p>Every item shows the middle half (IQR) of latest stall prices, filtering extreme outliers. Every 15 minutes, EventBridge checks Open-Meteo highway visibility and widens only the upper bound during fog using a transparent heuristic.</p>
+          </li>
+          <li class="how-row">
+            <span data-icon="shield-check" data-size="20"></span>
+            <h3>Freshness and expiry checks</h3>
+            <p>Vendors snap a crate photo for an A/B/C freshness badge or a packet label to read printed MFG and EXP dates. Low-confidence dates are held back, and expired items are flagged not to sell.</p>
+          </li>
+        </ul>
+
+        <p class="aws-line">
+          <strong>Built on AWS:</strong> Amplify Hosting · API Gateway · Lambda · DynamoDB · S3 · Transcribe · Bedrock (Claude Haiku 4.5) · EventBridge Scheduler · CloudWatch Logs. Weather from Open-Meteo.
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-foot">
+      <p>MandiPulse · Team Latent Squad · No login required for the demo market; daily safety caps protect API usage.</p>
+      <p>Badges are an AI-assisted visual check, not a lab test. Type: Public Sans (OFL). Icons: Lucide (ISC).</p>
+    </footer>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/index.js"></script>
+</body>
+</html>
