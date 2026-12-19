@@ -28,6 +28,7 @@ def call(method, url, body=None, headers=None, raw=None):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
     if len(sys.argv) < 3:
         print(__doc__)
         sys.exit(1)

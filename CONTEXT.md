@@ -20,7 +20,7 @@
 | Setup | 0 | AWS account, IAM users, budget, repo, Bedrock/Transcribe/Open-Meteo tests | A | done + pushed (Dec 18) |
 | 1 | 1 | Repo + `.gitignore` + CONTEXT.md committed | A | done + pushed (Dec 18) |
 | 1 | 2 | SAM skeleton: table, bucket, HTTP API, `getBoard` (`template.yaml`) | A | done + pushed (Dec 18) |
-| 1 | 3 | `/upload-url`, `/voice`, `/voice/{jobId}` (Transcribe batch + Bedrock extraction) | B | todo |
+| 1 | 3 | `/upload-url`, `/voice`, `/voice/{jobId}` (Transcribe batch + Bedrock extraction) | B | done + pushed (Dec 19) |
 | 1 | 4 | `/prices` + `pricing.py` (IQR band) + full `/board/{marketId}` | C | todo |
 | 1 | 5 | `scripts/seed.py` demo market data | A | todo |
 | 1 | 6 | `vendor.html` (mic → confirm → save) + `board.html` (auto-refresh) | B | todo |
@@ -636,6 +636,7 @@ Post ✅ in the group when done.
   - **ApiUrl:** `https://qlerd8uuwl.execute-api.ap-southeast-2.amazonaws.com`
   - `GET /board/demo` returns HTTP 200 with `{"market":{"id":"demo"},"mode":"NORMAL","fog":null,"items":[],"badges":[],"clearance":[],...}` (empty until `seed.py` runs).
   - Gotcha: `sam build` needs **Python 3.12** on the laptop (it refused 3.13). Install it (`winget install Python.Python.3.12`) and put it first on PATH, or use `sam build --use-container` with Docker.
+- Part 1 step 3 DONE (Dec 19, B): /upload-url, /voice, /voice/{jobId} deployed. Tamil test: தக்காளி கிலோ ₹99 -> tomato, 1 kg, price 99.
 
 ### Next for Member A (start of Part 1)
 Finish the open setup items above, then do Part 1 step 2 yourself, because B and C build on it:
