@@ -21,9 +21,9 @@
 | Setup | 0    | AWS account, IAM users, budget, repo, Bedrock/Transcribe/Open-Meteo tests           | A                   | done + pushed (Dec 18)                                                                               |
 | 1     | 1    | Repo + `.gitignore` + CONTEXT.md committed                                          | A                   | done + pushed (Dec 18)                                                                               |
 | 1     | 2    | SAM skeleton: table, bucket, HTTP API, `getBoard` (`template.yaml`)                 | A                   | done + pushed (Dec 18)                                                                               |
-| 1     | 3    | `/upload-url`, `/voice`, `/voice/{jobId}` (Transcribe batch + Bedrock extraction)   | B                   | in progress (Member B, Dec 19): code + 20 offline tests done; `sam deploy` + live smoke test pending |
-| 1     | 4    | `/prices` + `pricing.py` (IQR band) + full `/board/{marketId}`                      | C                   | todo                                                                                                 |
-| 1     | 5    | `scripts/seed.py` demo market data                                                  | A                   | todo                                                                                                 |
+| 1     | 3    | `/upload-url`, `/voice`, `/voice/{jobId}` (Transcribe batch + Bedrock extraction)   | B                   | done + pushed (Dec 19)                                                                               |
+| 1     | 4    | `/prices` + `pricing.py` (IQR band) + full `/board/{marketId}`                      | C                   | done + pushed (Dec 19)                                                                               |
+| 1     | 5    | `scripts/seed.py` demo market data                                                  | A                   | done + pushed (Dec 19)                                                                               |
 | 1     | 6    | `vendor.html` (mic → confirm → save) + `board.html` (auto-refresh)                  | B                   | todo                                                                                                 |
 | 1     | 7    | Amplify deploy + phone test in Tamil and Hindi (Part 1 checkpoint)                  | C                   | todo                                                                                                 |
 | 2     | 1-6  | Fog engine, cold-wave hint, `/inspect` produce + packaged, polish, freeze 11 PM Sat | assign after Part 1 | todo                                                                                                 |
@@ -711,14 +711,17 @@ Post ✅ in the group when done.
   - Live test on the throwaway market `test-c` (rows deleted afterwards): stalls at 28 / 30 / 32 / **99** → band ₹29-31, median 30, n=4, the 99 is dropped by the IQR filter and returns `priceWarning: true`. `GET /board/test-c` showed the band with `unit: "kg"`. Bad input returns 400.
   - Gotcha: on Windows, put Python 3.12 first on PATH for `sam build` (`$env:PATH = "<...>\Python312;" + $env:PATH` in PowerShell).
 
-### Next for Member A: Part 1 step 5 (`scripts/seed.py`), as of Dec 19, 3:40 PM IST
+- **Part 1 step 5 DONE (Member A, Dec 19).** `scripts/seed.py` seeds market `demo` for **today (IST)**:
+  - Writes `MARKET#demo` / `META`: name "Thiruparankundram Sunday Sandhai", city Madurai, lat 9.8806 / lon 78.0711, and 3 `feederPoints` `[{name, lat, lon}]`: NH44 Dindigul-Madurai (Vadipatti) 10.0837/77.9616, NH38 Trichy-Madurai (Melur) 10.0318/78.3389, NH44 Virudhunagar-Madurai (Tirumangalam) 9.8222/77.9843. The fog engine (Part 2) reads these.
+  - POSTs 6 stalls (`stall-01` … `stall-06`) × 5 items to the live `/prices` (tomato, onion, potato per `kg`; spinach, coriander per `bunch`), so the bands come from the real Lambda.
+  - Run: `py -3.12 scripts/seed.py` (API URL read from the `mandipulse` stack outputs, or `--api <url>`). Needs `boto3` on the laptop (`py -3.12 -m pip install --user boto3`) and your own `aws configure` login.
+  - Safe to run twice: it skips (stall, item) pairs already seeded today. `--reset` deletes **only the seed stalls'** PRICE rows for today and re-posts them; real vendors' rows are never touched. **Vendor page (step 6): don't use `stall-01`…`stall-06` as real stall IDs.**
+  - **Re-run it on the recording/demo day**, since data is per day.
+  - Live result (Dec 19): `GET /board/demo` shows the market name and coriander ₹10-12/bunch, onion ₹41-46/kg, potato ₹34-38/kg, spinach ₹15-18/bunch, tomato ₹29-32/kg (median 30), n=6 each. Tested first run, second run (0 posted, 30 skipped) and `--reset`.
 
-Steps 2 and 4 are done + pushed; step 3 code is deployed (B still has to run `scripts/smoke_voice.py` and mark the row done). Now:
-
-1. `git pull`, then write `scripts/seed.py`: the `MARKET#demo` / `META` row ("Thiruparankundram Sunday Sandhai", Madurai, lat/lon, 3 highway `feederPoints`) and about 6 stalls × 5 items of prices for **today (IST)**.
-2. Easiest way to get correct bands: POST each price to the live `/prices` endpoint (it saves the PRICE row and recomputes `BAND#<item>`), so no band math is duplicated. Use `unit: "bunch"` for greens like spinach/coriander, `kg` for the rest. Keep a realistic spread so the IQR range is not flat.
-3. Data is per day (`MKT#demo#<yyyy-mm-dd>`), so the script must be re-run on the demo/recording day. Make it safe to run twice.
-4. Done when `GET /board/demo` shows the market name and about 5 items with low/high/median/n. Then update your row + status log, commit + push, and hand over step 6 to B.
+### Next: Part 1 step 6 (Member B), as of Dec 19
+Steps 2, 3, 4 and 5 are done + pushed (step 3 live-tested by B).
+B: `git pull`, then build `frontend/vendor.html` (language picker → mic → Processing… → confirm card → `POST /prices`, show `priceWarning`) and `frontend/board.html?market=demo` (auto-refresh every 20 s). The board already has live seed data for `demo`, using API `https://qlerd8uuwl.execute-api.ap-southeast-2.amazonaws.com`. If the board is empty on a new day, run `py -3.12 scripts/seed.py` first.
 
 Older setup notes for A (done unless marked):
 
