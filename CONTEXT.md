@@ -26,7 +26,10 @@
 | 1     | 5    | `scripts/seed.py` demo market data                                                  | A                   | done + pushed (Dec 19)                                                                               |
 | 1     | 6    | `vendor.html` (mic → confirm → save) + `board.html` (auto-refresh)                  | A (took over from B) | done + pushed (Dec 19)                                                                               |
 | 1     | 7    | Amplify deploy + phone test in Tamil and Hindi (Part 1 checkpoint)                  | C                   | done + pushed (Dec 19)                                                                               |
-| 2     | 1-6  | Fog engine, cold-wave hint, `/inspect` produce + packaged, polish, freeze 11 PM Sat | assign after Part 1 | todo                                                                                                 |
+| 2     | 1-2  | Fog engine + `refreshFog` + 15-min schedule + demo override; cold-wave hint         | A                   | todo                                                                                                 |
+| 2     | 3-4  | `/inspect` produce (freshness) + packaged (expiry) + vendor photo buttons           | C                   | todo                                                                                                 |
+| 2     | 5    | UI polish pass (outsider tests the vendor page, fix what confuses them)             | B                   | todo                                                                                                 |
+| 2     | 6    | Feature freeze 11 PM Sat                                                            | all                 | todo                                                                                                 |
 | 3     | 1-5  | Clearance + SNS (optional), diagram, README, video, submission by 8 PM Sun          | assign after Part 2 | todo                                                                                                 |
 
 Status values: `todo` · `in progress (name, time)` · `done + pushed (date)`.
@@ -737,7 +740,7 @@ Post ✅ in the group when done.
   - Not tested: iPhone Safari (mp4 audio), Telugu.
 
 ### Next: Part 2 step 1 (fog engine), as of Dec 19, 4:20 PM IST
-Part 1 is done (checkpoint passed, live on Amplify). Part 2 owners: assign in the group. Feature freeze is 11 PM Sat. Next owner: `git pull`, then:
+Part 1 is done (checkpoint passed, live on Amplify). Part 2 owners (agreed Dec 19): **A** steps 1-2 (fog + cold wave), **C** steps 3-4 (`/inspect` + vendor photo buttons), **B** step 5 (UI polish). Feature freeze is 11 PM Sat. Next owner: `git pull`, then:
 1. `backend/lib/fog.py` (section 6.2): for each `feederPoints` entry on `MARKET#demo` / `META`, call Open-Meteo, take the **minimum visibility over the next 3 hours**, and map it to the multiplier (< 200 m → 1.15, 200-1000 m → 1.07, else 1.00).
 2. `refreshFog` Lambda + EventBridge Scheduler every 15 min (in `template.yaml`) writes `MKT#<marketId>#<date>` / `ALERT#FOG` with `minVisibilityM, worstPoint, multiplier, active, message, checkedAt`, plus the temperature and `coldMessage` when it is below 10 °C (Part 2 step 2).
 3. **`board.js` already shows `fog.message` (when `fog.active`) and `fog.coldMessage`, so `refreshFog` only needs to write those fields on `ALERT#FOG`; no frontend change needed.** `pricing.fog_multiplier()` already reads `active` + `multiplier`, but bands only recompute on the next `/prices` POST, so `refreshFog` should also call `pricing.recompute_band()` for each item that has a BAND row when the multiplier changes.
