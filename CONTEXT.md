@@ -25,7 +25,7 @@
 | 1     | 4    | `/prices` + `pricing.py` (IQR band) + full `/board/{marketId}`                      | C                   | done + pushed (Dec 19)                                                                               |
 | 1     | 5    | `scripts/seed.py` demo market data                                                  | A                   | done + pushed (Dec 19)                                                                               |
 | 1     | 6    | `vendor.html` (mic → confirm → save) + `board.html` (auto-refresh)                  | A (took over from B) | done + pushed (Dec 19)                                                                               |
-| 1     | 7    | Amplify deploy + phone test in Tamil and Hindi (Part 1 checkpoint)                  | C                   | todo                                                                                                 |
+| 1     | 7    | Amplify deploy + phone test in Tamil and Hindi (Part 1 checkpoint)                  | C                   | done + pushed (Dec 19)                                                                               |
 | 2     | 1-6  | Fog engine, cold-wave hint, `/inspect` produce + packaged, polish, freeze 11 PM Sat | assign after Part 1 | todo                                                                                                 |
 | 3     | 1-5  | Clearance + SNS (optional), diagram, README, video, submission by 8 PM Sun          | assign after Part 2 | todo                                                                                                 |
 
@@ -675,7 +675,7 @@ Post ✅ in the group when done.
 | Vision model (Sonnet 5.5) ID / profile ID |                                                                                                                                                                                                                                               |
 | Haiku vs Sonnet photo test result         |                                                                                                                                                                                                                                               |
 | Transcribe Tamil quality (Sydney)         | Works (ta-IN, batch). Output is Tamil script with digits and the rupee sign, e.g. `தக்காளி கிலோ ₹99.` Heard item and unit correctly. Misheard price: said 9, got 99. So a confirm-and-edit screen and a fair-price-band warning are mandatory |
-| Transcribe Hindi quality (Sydney)         |                                                                                                                                                                                                                                               |
+| Transcribe Hindi quality (Sydney)         | Works (hi-IN, batch, Dec 19 phone test). Output is Devanagari with digits and the rupee sign: said "tamatar tees rupaye kilo", got `टमाटर ₹30 किलो` → tomato ₹30/kg, no edit needed                                                            |
 | Repo URL                                  | https://github.com/MOULIDHARAN-R/latent_trio-mandipulse                                                                                                                                                                                       |
 | Open-Meteo works?                         | Yes (Dec 18): Madurai returned hourly visibility (~16-20 km) and temperature_2m                                                                                                                                                               |
 
@@ -726,12 +726,23 @@ Post ✅ in the group when done.
   - Tested (Chrome, served locally from `127.0.0.1`, against the live API): board for `demo` shows the 5 seeded items; vendor setup + reserved-stall check; typed save on throwaway market `test-a` (₹30 → band shown; then ₹99 → "Check this price?" warning); the voice path from the browser origin with B's `tamil.m4a` (S3 PUT 200, Transcribe + Nova Lite → `தக்காளி கிலோ ₹30.` → tomato ₹30/kg in 8 s). `test-a` rows deleted afterwards. **Not tested yet: the live mic on a real phone** (needs HTTPS, so do it on the Amplify URL in step 7).
   - Local preview: `py -3.12 -m http.server 8765` in the repo folder, then open `http://127.0.0.1:8765/frontend/board.html` (the mic works on `127.0.0.1`/`localhost` too).
 
-### Next: Part 1 step 7 (Member C), as of Dec 19
-Steps 1-6 are done + pushed. C: `git pull`, then:
-1. Deploy `frontend/` on **Amplify Hosting** (manual deploy of the `frontend` folder, or connect the GitHub repo with app root `frontend`; no build command). It's static, so there are no env vars: the API URL is in `frontend/js/config.js`.
-2. On a real phone (HTTPS Amplify URL): open `vendor.html`, pick Tamil, say "thakkali kilo muppadhu rooba", confirm and save, then check that `board.html` updates within about 30 s. Repeat in Hindi. Note in the setup results how Hindi Transcribe did.
-3. If the board is empty that day, run `py -3.12 scripts/seed.py` first. Don't use stall names `stall-01`…`stall-06`.
-4. Record a 30-second backup screen recording (Part 1 checkpoint), update your row + the status log, then commit + push.
+- **Part 1 step 7 DONE: Part 1 CHECKPOINT PASSED (Member C, Dec 19, ~4:20 PM IST).**
+  - **Live app (Amplify Hosting, Sydney):** vendor https://main.ddxuc9nlh3jja.amplifyapp.com/vendor.html · board https://main.ddxuc9nlh3jja.amplifyapp.com/board.html?market=demo (the bare URL is a 404 until there is an `index.html`, Part 3).
+  - Deployed with `py -3.12 scripts/deploy_frontend.py` (new): Amplify app `mandipulse` (id `ddxuc9nlh3jja`), branch `main`, **manual zip deploy** of the contents of `frontend/`, with no build step and no env vars. It needs no GitHub token. **A manual deploy does NOT update on git push: whoever changes `frontend/` must re-run the script** (same app, same URL). Cost: a 12 KB static site, so a fraction of a cent; budget actual spend was $0.00 at deploy time.
+  - No backend change was needed: API and S3 CORS are `*`.
+  - Phone test: **iQOO (Android), Chrome**, so webm audio, on the HTTPS Amplify URL. Mic permission prompt OK, no errors.
+    - Tamil (stall `selvi`): said "thakkali kilo muppadhu rooba" → Transcribe `தக்காளி கிலோ ₹30.` → tomato ₹30/kg, saved without edits.
+    - Hindi (stall `arjun`): said "tamatar tees rupaye kilo" → Transcribe `टमाटर ₹30 किलो` → tomato ₹30/kg, saved without edits.
+    - Board `demo` tomato after both: ₹29-32/kg, median 30, n=8 (6 seed stalls + 2 phone stalls), within the 20 s refresh.
+  - Not tested: iPhone Safari (mp4 audio), Telugu.
+
+### Next: Part 2 step 1 (fog engine), as of Dec 19, 4:20 PM IST
+Part 1 is done (checkpoint passed, live on Amplify). Part 2 owners: assign in the group. Feature freeze is 11 PM Sat. Next owner: `git pull`, then:
+1. `backend/lib/fog.py` (section 6.2): for each `feederPoints` entry on `MARKET#demo` / `META`, call Open-Meteo, take the **minimum visibility over the next 3 hours**, and map it to the multiplier (< 200 m → 1.15, 200-1000 m → 1.07, else 1.00).
+2. `refreshFog` Lambda + EventBridge Scheduler every 15 min (in `template.yaml`) writes `MKT#<marketId>#<date>` / `ALERT#FOG` with `minVisibilityM, worstPoint, multiplier, active, message, checkedAt`, plus the temperature and `coldMessage` when it is below 10 °C (Part 2 step 2).
+3. **`board.js` already shows `fog.message` (when `fog.active`) and `fog.coldMessage`, so `refreshFog` only needs to write those fields on `ALERT#FOG`; no frontend change needed.** `pricing.fog_multiplier()` already reads `active` + `multiplier`, but bands only recompute on the next `/prices` POST, so `refreshFog` should also call `pricing.recompute_band()` for each item that has a BAND row when the multiplier changes.
+4. Demo override (`simulateFog=150`, env flag or admin call), shown on screen as **"simulated fog for demo"**.
+5. Done when the board shows the fog banner and a widened tomato upper band. Frontend changes need `py -3.12 scripts/deploy_frontend.py` to go live.
 
 Older setup notes for A (done unless marked):
 
