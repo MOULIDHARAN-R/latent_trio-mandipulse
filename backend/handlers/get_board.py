@@ -31,11 +31,13 @@ def handler(event, context):
         if sk.startswith("BAND#"):
             items.append({
                 "item": sk.split("#", 1)[1],
+                "unit": r.get("unit", "kg"),
                 "low": r.get("low"),
                 "high": r.get("high"),
                 "median": r.get("median"),
                 "n": r.get("n"),
                 "fogApplied": r.get("fogApplied", False),
+                "updatedAt": r.get("updatedAt"),
             })
         elif sk.startswith("BADGE#"):
             badges.append({k: v for k, v in r.items() if k not in ("PK", "SK")})

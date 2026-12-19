@@ -21,7 +21,7 @@
 | 1 | 1 | Repo + `.gitignore` + CONTEXT.md committed | A | done + pushed (Dec 18) |
 | 1 | 2 | SAM skeleton: table, bucket, HTTP API, `getBoard` (`template.yaml`) | A | done + pushed (Dec 18) |
 | 1 | 3 | `/upload-url`, `/voice`, `/voice/{jobId}` (Transcribe batch + Bedrock extraction) | B | in progress (Member B, Dec 19): code + 20 offline tests done; `sam deploy` + live smoke test pending |
-| 1 | 4 | `/prices` + `pricing.py` (IQR band) + full `/board/{marketId}` | C | todo |
+| 1 | 4 | `/prices` + `pricing.py` (IQR band) + full `/board/{marketId}` | C | done + pushed (Dec 19) |
 | 1 | 5 | `scripts/seed.py` demo market data | A | todo |
 | 1 | 6 | `vendor.html` (mic → confirm → save) + `board.html` (auto-refresh) | B | todo |
 | 1 | 7 | Amplify deploy + phone test in Tamil and Hindi (Part 1 checkpoint) | C | todo |
@@ -160,8 +160,8 @@ Item names are normalized to lowercase English (`tomato`, `onion`, `spinach`…)
 | POST | `/upload-url` | `{kind: "audio"\|"image", contentType}` | `{url, key}` (presigned S3 PUT, 5 min) |
 | POST | `/voice` | `{marketId, stallId, lang, audioKey}` | `{jobId}` |
 | GET | `/voice/{jobId}` | — | `{status: "IN_PROGRESS"\|"COMPLETED"\|"FAILED", transcript?, extracted?: {item, qty, unit, price}}` |
-| POST | `/prices` | `{marketId, stallId, item, qty, unit, price, lang, transcript}` | `{band}` (updated band for that item) |
-| GET | `/board/{marketId}` | — | `{market, mode, fog, items:[{item, low, high, median, n, fogApplied}], badges:[…], clearance:[…], updatedAt}` |
+| POST | `/prices` | `{marketId, stallId, item, qty, unit, price, lang, transcript}` | `{band: {item, unit, low, high, median, n, fogApplied, updatedAt}, priceWarning}` (updated band for that item; `priceWarning` = price is < 0.5× or > 1.5× the median) |
+| GET | `/board/{marketId}` | — | `{market, mode, fog, items:[{item, unit, low, high, median, n, fogApplied, updatedAt}], badges:[…], clearance:[…], updatedAt}` |
 | POST | `/inspect` | `{marketId, stallId, item, imageKey, mode: "produce"\|"packaged"}` | `{badge}` |
 | POST | `/clearance` | `{marketId, stallId, item, qty, unit, price, discountPct}` | `{ok}` |
 | POST | `/subscribe` | `{marketId, email}` | `{ok}` (SNS email subscription with a filter policy on marketId) |
@@ -191,6 +191,10 @@ high = high * fog.multiplier           # fog widens only the upper bound
 round both to the nearest ₹1
 ```
 Show **n** (number of stalls reporting) on the board for transparency.
+
+As built (Part 1 step 4): only the **latest price per stall** counts (one stall can't flood the band), and
+each band uses **one unit** (the most common one for that item, e.g. spinach per `bunch`), stored as `unit`
+on the BAND row. The fog multiplier comes from today's `ALERT#FOG` row (`active` + `multiplier`); without one it is 1.0.
 
 ### 6.2 Fog engine (`fog.py`)
 - Open-Meteo (free, no key): `https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&hourly=visibility,temperature_2m&forecast_hours=6&timezone=Asia/Kolkata`
@@ -643,6 +647,12 @@ Post ✅ in the group when done.
   - `GET /voice/{jobId}` -> `{status:"IN_PROGRESS"}` | `{status:"FAILED", reason}` | `{status:"COMPLETED", transcript, extracted:{item,qty,unit,price,confidence}|null}`. If Bedrock fails, `extracted` is null and `extractError` is set (the page must then show the typed form prefilled with the transcript). Clean results are cached in S3 `results/<jobId>.json`, so polling never calls Bedrock twice. Unit is normalized to kg/g/piece/bunch/dozen/litre/packet (unknown becomes kg). Items are lowercase English.
   - The extraction prompt has 3 extra hint lines versus the section 6.3 base prompt (rupee sign/rooba = price, "kilo" with no quantity = qty null, thakkali/vengayam/kothamalli map). Based on the Dec 18 Nova Lite tests.
   - Bedrock IAM is `bedrock:InvokeModel` on `*`, so switching `TextModelId` to the Haiku Geo profile needs no IAM change.
+- **Part 1 step 4 DONE (Member C, Dec 19, 3:25 PM IST).** Deployed with `sam build && sam deploy` (stack `mandipulse`). This deploy also pushed the current step 3 code (the 3 voice Lambdas were already in the stack from an earlier deploy; Member B should still run `scripts/smoke_voice.py` and update their row).
+  - Files: `backend/lib/pricing.py` (IQR band, section 6.1), `backend/handlers/submit_price.py` (`POST /prices`), `SubmitPriceFunction` in `template.yaml` (DynamoDB CRUD on the table), `get_board.py` now returns `unit` + `updatedAt` per item, `scripts/test_pricing.py` (offline, 16 tests pass: `python scripts/test_pricing.py`).
+  - `POST /prices` validates (marketId/stallId/item required, no `#`; price 0-100000; qty positive or null; unit in kg/g/piece/bunch/dozen/litre/packet, default kg), lowercases the item, saves the PRICE row, recomputes and saves `BAND#<item>`, returns `{band, priceWarning}`.
+  - `priceWarning` is true when the price is below 0.5× or above 1.5× the band median (needs at least 2 stalls). Use it on the vendor page for a "Check this price?" note after saving. We don't use "outside low-high" for this, because the band is the middle half of prices, so honest prices often fall outside it.
+  - Live test on the throwaway market `test-c` (rows deleted afterwards): stalls at 28 / 30 / 32 / **99** → band ₹29-31, median 30, n=4, the 99 is dropped by the IQR filter and returns `priceWarning: true`. `GET /board/test-c` showed the band with `unit: "kg"`. Bad input returns 400.
+  - Gotcha: on Windows, put Python 3.12 first on PATH for `sam build` (`$env:PATH = "<...>\Python312;" + $env:PATH` in PowerShell).
 
 ### Next for Member A (start of Part 1)
 Finish the open setup items above, then do Part 1 step 2 yourself, because B and C build on it:
