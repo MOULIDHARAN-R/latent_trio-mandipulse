@@ -20,7 +20,7 @@
 | Setup | 0 | AWS account, IAM users, budget, repo, Bedrock/Transcribe/Open-Meteo tests | A | done + pushed (Dec 18) |
 | 1 | 1 | Repo + `.gitignore` + CONTEXT.md committed | A | done + pushed (Dec 18) |
 | 1 | 2 | SAM skeleton: table, bucket, HTTP API, `getBoard` (`template.yaml`) | A | done + pushed (Dec 18) |
-| 1 | 3 | `/upload-url`, `/voice`, `/voice/{jobId}` (Transcribe batch + Bedrock extraction) | B | in progress (Member B, Dec 19): code + 20 offline tests done; `sam deploy` + live smoke test pending |
+| 1 | 3 | `/upload-url`, `/voice`, `/voice/{jobId}` (Transcribe batch + Bedrock extraction) | B | done + pushed (Dec 19) |
 | 1 | 4 | `/prices` + `pricing.py` (IQR band) + full `/board/{marketId}` | C | todo |
 | 1 | 5 | `scripts/seed.py` demo market data | A | todo |
 | 1 | 6 | `vendor.html` (mic → confirm → save) + `board.html` (auto-refresh) | B | todo |
@@ -637,7 +637,9 @@ Post ✅ in the group when done.
   - `GET /board/demo` returns HTTP 200 with `{"market":{"id":"demo"},"mode":"NORMAL","fog":null,"items":[],"badges":[],"clearance":[],...}` (empty until `seed.py` runs).
   - Gotcha: `sam build` needs **Python 3.12** on the laptop (it refused 3.13). Install it (`winget install Python.Python.3.12`) and put it first on PATH, or use `sam build --use-container` with Docker.
 
-- **Part 1 step 3 CODE WRITTEN (Member B, Dec 19).** Not deployed yet. Files: `backend/handlers/get_upload_url.py`, `start_voice.py`, `get_voice.py`; `backend/lib/bedrock.py`, `prompts.py`, `http.py`; 3 new functions + IAM in `template.yaml`; `scripts/test_voice.py` (offline, 20 tests pass: `python scripts/test_voice.py`); `scripts/smoke_voice.py` (live end-to-end test).
+- **Part 1 step 3 DONE and LIVE-TESTED (Member B, Dec 19, ~15:30 IST).** `sam build && sam deploy` succeeded (same ApiUrl). `python scripts/smoke_voice.py <ApiUrl> tamil.m4a ta-IN` passed end to end in about 11 s: Transcribe `ta-IN` returned `தக்காளி கிலோ ₹30.` and Nova Lite extracted `{item: tomato, qty: null, unit: kg, price: 30, confidence: 0.9}`. Phone `.m4a` clips work (the key is stored as `audio/<id>.mp4`). Hindi not tested yet. Next owner: Member C, step 4.
+  - Windows tip: run `sam` in **PowerShell**, not Git Bash, from the repo folder, with Python 3.12 first on PATH for that window: `$py312=(Get-Command python3.12).Source; $env:Path=(Split-Path $py312)+";"+$env:Path`.
+  - Details of the step 3 code: Files: `backend/handlers/get_upload_url.py`, `start_voice.py`, `get_voice.py`; `backend/lib/bedrock.py`, `prompts.py`, `http.py`; 3 new functions + IAM in `template.yaml`; `scripts/test_voice.py` (offline, 20 tests pass: `python scripts/test_voice.py`); `scripts/smoke_voice.py` (live end-to-end test).
   - `POST /upload-url` -> `{url, key, contentType}`. Key is `audio/<uuid>.<ext>` or `images/<uuid>.<ext>`. **The browser PUT must send the same `Content-Type` header** it asked for (e.g. `audio/webm`; a `;codecs=opus` suffix is stripped when signing, so send plain `audio/webm`). Allowed audio: webm, ogg, mp4, m4a, mp3, wav, flac. Images: jpeg, png, webp.
   - `POST /voice` accepts `lang` as `ta-IN`/`hi-IN`/`te-IN`/`en-IN` or short `ta`/`hi`/`te`/`en`. All four of marketId, stallId, lang, audioKey are required. Starts a Transcribe batch job (jobId = 32-char hex), transcript lands in `transcripts/<jobId>.json` in the media bucket.
   - `GET /voice/{jobId}` -> `{status:"IN_PROGRESS"}` | `{status:"FAILED", reason}` | `{status:"COMPLETED", transcript, extracted:{item,qty,unit,price,confidence}|null}`. If Bedrock fails, `extracted` is null and `extractError` is set (the page must then show the typed form prefilled with the transcript). Clean results are cached in S3 `results/<jobId>.json`, so polling never calls Bedrock twice. Unit is normalized to kg/g/piece/bunch/dozen/litre/packet (unknown becomes kg). Items are lowercase English.
