@@ -144,6 +144,22 @@ Resources:
             Path: /voice/{jobId}
             Method: GET
 
+  # ---------- Prices + fair-price band (Part 1 step 4) ----------
+  SubmitPriceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.submit_price.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MandiPulseTable
+      Events:
+        SubmitPrice:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MandiPulseApi
+            Path: /prices
+            Method: POST
+
 Outputs:
   ApiUrl:
     Description: Base URL of the MandiPulse HTTP API
