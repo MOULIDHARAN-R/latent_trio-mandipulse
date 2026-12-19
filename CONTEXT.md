@@ -24,7 +24,7 @@
 | 1     | 3    | `/upload-url`, `/voice`, `/voice/{jobId}` (Transcribe batch + Bedrock extraction)   | B                   | done + pushed (Dec 19)                                                                               |
 | 1     | 4    | `/prices` + `pricing.py` (IQR band) + full `/board/{marketId}`                      | C                   | done + pushed (Dec 19)                                                                               |
 | 1     | 5    | `scripts/seed.py` demo market data                                                  | A                   | done + pushed (Dec 19)                                                                               |
-| 1     | 6    | `vendor.html` (mic → confirm → save) + `board.html` (auto-refresh)                  | B                   | todo                                                                                                 |
+| 1     | 6    | `vendor.html` (mic → confirm → save) + `board.html` (auto-refresh)                  | A (took over from B) | done + pushed (Dec 19)                                                                               |
 | 1     | 7    | Amplify deploy + phone test in Tamil and Hindi (Part 1 checkpoint)                  | C                   | todo                                                                                                 |
 | 2     | 1-6  | Fog engine, cold-wave hint, `/inspect` produce + packaged, polish, freeze 11 PM Sat | assign after Part 1 | todo                                                                                                 |
 | 3     | 1-5  | Clearance + SNS (optional), diagram, README, video, submission by 8 PM Sun          | assign after Part 2 | todo                                                                                                 |
@@ -719,9 +719,19 @@ Post ✅ in the group when done.
   - **Re-run it on the recording/demo day**, since data is per day.
   - Live result (Dec 19): `GET /board/demo` shows the market name and coriander ₹10-12/bunch, onion ₹41-46/kg, potato ₹34-38/kg, spinach ₹15-18/bunch, tomato ₹29-32/kg (median 30), n=6 each. Tested first run, second run (0 posted, 30 skipped) and `--reset`.
 
-### Next: Part 1 step 6 (Member B), as of Dec 19
-Steps 2, 3, 4 and 5 are done + pushed (step 3 live-tested by B).
-B: `git pull`, then build `frontend/vendor.html` (language picker → mic → Processing… → confirm card → `POST /prices`, show `priceWarning`) and `frontend/board.html?market=demo` (auto-refresh every 20 s). The board already has live seed data for `demo`, using API `https://qlerd8uuwl.execute-api.ap-southeast-2.amazonaws.com`. If the board is empty on a new day, run `py -3.12 scripts/seed.py` first.
+- **Part 1 step 6 DONE (Member A, Dec 19, ~4:10 PM IST; B was busy, so A took it).** Vanilla HTML/CSS/JS, no libraries, no build step.
+  - Files: `frontend/vendor.html`, `frontend/board.html`, `frontend/css/style.css`, `frontend/js/config.js` (API URL + default market `demo`), `frontend/js/common.js` (fetch helper, item names in ta/hi/te, safe DOM builder), `frontend/js/vendor.js`, `frontend/js/board.js`.
+  - `vendor.html?market=<id>` (default `demo`): first visit picks language (ta-IN / hi-IN / te-IN / en-IN) + stall name, saved in localStorage (`mp.lang`, `mp.stall`; "change" link to redo). `stall-01`…`stall-06` are refused (seed stalls). Big mic button: tap to start, tap to stop (auto-stop 15 s). Flow: `POST /upload-url` → PUT to S3 with plain Content-Type (`audio/webm` on Chrome/Android, `audio/mp4` on iPhone) → `POST /voice` → poll `GET /voice/{jobId}` every 2.5 s (gives up after 120 s) → confirm card (item / price / unit / qty, editable, transcript shown) → `POST /prices` → "Saved" + today's band + the `priceWarning` note. "Type the price instead" opens the same card empty (also used when `extracted` is null). Key buttons are labeled in English + the vendor's language.
+  - `board.html?market=<id>` (default `demo`, `&lang=hi|te` for the second item-name language, Tamil by default): item · ₹low–₹high /unit · n stalls · typical (median) · "🌫️ fog-adjusted" tag. Refreshes every 20 s and when the tab is reopened, with an "updated N s ago" label. Already shows a fog banner (`fog.active` + `fog.message`), an optional `fog.coldMessage` banner, a clearance section when `mode` is `CLEARANCE`, and badge chips per item (`grade`/`label`, or `nearExpiry`/`expired`/`expDate`). **Part 2: make `refreshFog` write `message` (and `coldMessage` for the cold-wave hint) on `ALERT#FOG` so they show with no frontend change.**
+  - Tested (Chrome, served locally from `127.0.0.1`, against the live API): board for `demo` shows the 5 seeded items; vendor setup + reserved-stall check; typed save on throwaway market `test-a` (₹30 → band shown; then ₹99 → "Check this price?" warning); the voice path from the browser origin with B's `tamil.m4a` (S3 PUT 200, Transcribe + Nova Lite → `தக்காளி கிலோ ₹30.` → tomato ₹30/kg in 8 s). `test-a` rows deleted afterwards. **Not tested yet: the live mic on a real phone** (needs HTTPS, so do it on the Amplify URL in step 7).
+  - Local preview: `py -3.12 -m http.server 8765` in the repo folder, then open `http://127.0.0.1:8765/frontend/board.html` (the mic works on `127.0.0.1`/`localhost` too).
+
+### Next: Part 1 step 7 (Member C), as of Dec 19
+Steps 1-6 are done + pushed. C: `git pull`, then:
+1. Deploy `frontend/` on **Amplify Hosting** (manual deploy of the `frontend` folder, or connect the GitHub repo with app root `frontend`; no build command). It's static, so there are no env vars: the API URL is in `frontend/js/config.js`.
+2. On a real phone (HTTPS Amplify URL): open `vendor.html`, pick Tamil, say "thakkali kilo muppadhu rooba", confirm and save, then check that `board.html` updates within about 30 s. Repeat in Hindi. Note in the setup results how Hindi Transcribe did.
+3. If the board is empty that day, run `py -3.12 scripts/seed.py` first. Don't use stall names `stall-01`…`stall-06`.
+4. Record a 30-second backup screen recording (Part 1 checkpoint), update your row + the status log, then commit + push.
 
 Older setup notes for A (done unless marked):
 

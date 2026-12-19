@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MandiPulse · Price board</title>
+  <meta name="description" content="Live fair-price board for today's market.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div>
+        <h1>MandiPulse</h1>
+        <div id="market" class="muted small">Loading market…</div>
+      </div>
+      <div class="sub">
+        <div>Today's fair prices</div>
+        <div id="updated">&nbsp;</div>
+      </div>
+    </header>
+
+    <div id="banners"></div>
+
+    <section id="clearance" class="hidden">
+      <h2>⚡ Evening clearance</h2>
+      <ul id="clearList" class="items"></ul>
+    </section>
+
+    <ul id="items" class="items"></ul>
+    <div id="empty" class="empty hidden">No prices reported yet today.</div>
+    <div id="error" class="note err hidden"></div>
+
+    <footer class="foot">
+      <p>Price range = the middle of what stalls here report today. "n stalls" = how many reported.</p>
+      <p>Badges are an AI-assisted visual check, not a lab test.</p>
+    </footer>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/board.js"></script>
+</body>
+</html>

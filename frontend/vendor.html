@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MandiPulse · Vendor</title>
+  <meta name="description" content="Speak your price; it goes on the market's live fair-price board.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div>
+        <h1>MandiPulse</h1>
+        <div id="market" class="muted small">&nbsp;</div>
+      </div>
+      <div class="sub"><a id="boardLink" href="board.html">View board →</a></div>
+    </header>
+
+    <!-- 1. One-time setup: language + stall -->
+    <section id="setup" class="card hidden">
+      <h2>Your language</h2>
+      <div class="langs" id="langs"></div>
+      <label for="stallInput">Stall name or number</label>
+      <input id="stallInput" maxlength="40" placeholder="e.g. selvi-12" autocomplete="off">
+      <div id="setupErr" class="note err hidden"></div>
+      <div class="row" style="margin-top:14px">
+        <button id="setupDone" class="primary">Continue</button>
+      </div>
+    </section>
+
+    <!-- 2. Speak the price -->
+    <section id="speak" class="hidden">
+      <div class="muted small">
+        Stall <strong id="stallName"></strong> · <span id="langName"></span>
+        <button class="link small" id="changeSetup">change</button>
+      </div>
+      <div class="mic-area">
+        <button id="mic" class="mic" aria-label="Record price">🎤</button>
+        <p class="mic-label" id="micLabel"></p>
+        <p class="muted small" id="micHint"></p>
+        <p class="status" id="status" aria-live="polite"></p>
+      </div>
+      <div id="speakErr" class="note err hidden"></div>
+      <div class="row">
+        <button id="typeInstead" class="link">⌨️ Type the price instead</button>
+      </div>
+    </section>
+
+    <!-- 3. Confirm card (voice output can be wrong, so the vendor always checks it) -->
+    <section id="confirm" class="card hidden">
+      <h2>Check and save</h2>
+      <p id="heardWrap" class="hidden"><span class="muted small">We heard:</span><br><span id="heard" class="transcript"></span></p>
+      <div id="extractNote" class="note warn hidden">Couldn't read the price automatically. Please type it.</div>
+      <label for="fItem">Item</label>
+      <input id="fItem" list="itemList" maxlength="40" autocomplete="off" placeholder="tomato">
+      <datalist id="itemList">
+        <option value="tomato"><option value="onion"><option value="potato"><option value="spinach">
+        <option value="coriander"><option value="brinjal"><option value="carrot"><option value="banana">
+      </datalist>
+      <div class="grid2">
+        <div>
+          <label for="fPrice">Price ₹</label>
+          <input id="fPrice" class="price-input" type="number" inputmode="decimal" min="1" step="any">
+        </div>
+        <div>
+          <label for="fUnit">Per</label>
+          <select id="fUnit">
+            <option value="kg">kg</option><option value="g">g</option><option value="piece">piece</option>
+            <option value="bunch">bunch</option><option value="dozen">dozen</option>
+            <option value="litre">litre</option><option value="packet">packet</option>
+          </select>
+        </div>
+      </div>
+      <label for="fQty">Quantity you have (optional)</label>
+      <input id="fQty" type="number" inputmode="decimal" min="0" step="any">
+      <div id="confirmErr" class="note err hidden"></div>
+      <div class="row" style="margin-top:16px">
+        <button id="save" class="primary"></button>
+        <button id="redo">Re-record</button>
+      </div>
+    </section>
+
+    <!-- 4. Saved -->
+    <section id="done" class="card hidden">
+      <div class="note ok" id="savedMsg"></div>
+      <div id="warnMsg" class="note warn hidden"></div>
+      <p id="bandMsg"></p>
+      <div class="row">
+        <button id="next" class="primary"></button>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/vendor.js"></script>
+</body>
+</html>
