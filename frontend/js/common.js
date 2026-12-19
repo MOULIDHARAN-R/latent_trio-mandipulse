@@ -1,4 +1,4 @@
-// Shared helpers for vendor.html and board.html. Vanilla JS, no build step.
+// Shared helpers for index.html, vendor.html, and board.html. Vanilla JS, no build step.
 (function () {
   const API = window.MP_CONFIG.API.replace(/\/$/, "");
 
@@ -41,6 +41,7 @@
     carrot: { ta: "கேரட்", hi: "गाजर", te: "క్యారెట్" },
     banana: { ta: "வாழைப்பழம்", hi: "केला", te: "అరటి" },
   };
+  const POPULAR_ITEMS = ["tomato", "onion", "potato", "spinach", "coriander"];
 
   function localName(item, lang) {
     const n = ITEM_NAMES[item];
@@ -71,6 +72,24 @@
     // NFC: phones can type letters like "ज़" as one or two code points.
     const s = String(text || "").normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
     return ITEM_LOOKUP[s] || s;
+  }
+
+  // True if a search query matches an item's English name, local names, or romanized synonyms.
+  function matchesItemQuery(item, query) {
+    const q = String(query || "").normalize("NFC").trim().toLowerCase();
+    if (!q) return true;
+    const key = String(item || "").toLowerCase();
+    if (key.includes(q)) return true;
+    if (ITEM_LOOKUP[q] === key) return true;
+    const names = ITEM_NAMES[key];
+    if (names) {
+      for (const local of Object.values(names)) {
+        if (local.normalize("NFC").toLowerCase().includes(q)) return true;
+      }
+    }
+    const romans = ROMAN[key];
+    if (romans && romans.some((w) => w.includes(q))) return true;
+    return false;
   }
 
   // Fill a <datalist> with English values labelled in the vendor's language ("tomato" · தக்காளி).
@@ -112,5 +131,65 @@
     return m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago";
   }
 
-  window.MP = { api, param, marketId, localName, normalizeItem, fillItemList, titleCase, el, agoText };
+  function formatClockTime(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+
+  function rupees(n) {
+    return n === null || n === undefined ? "–" : "₹" + Math.round(Number(n));
+  }
+
+  function formatVisibility(m) {
+    if (m === null || m === undefined) return "–";
+    const num = Number(m);
+    if (!isFinite(num)) return "–";
+    return num >= 1000 ? (num / 1000).toFixed(1) + " km" : Math.round(num) + " m";
+  }
+
+  // Remove decorative leading weather emojis from server alert messages so we pair them with single-color Lucide icons.
+  function stripLeadingEmoji(text) {
+    return String(text || "").replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/u, "").trim();
+  }
+
+  // Small crisp SVG pulse mark used in the header logo (no innerHTML).
+  function brandMark() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "20");
+    svg.setAttribute("height", "20");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2.4");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", "M3 13h3.8l2.4-6 3.5 11 2.7-7.5 1.8 2.5H21");
+    svg.appendChild(path);
+    return svg;
+  }
+
+  window.MP = {
+    api,
+    param,
+    marketId,
+    ITEM_NAMES,
+    POPULAR_ITEMS,
+    localName,
+    normalizeItem,
+    matchesItemQuery,
+    fillItemList,
+    titleCase,
+    el,
+    agoText,
+    formatClockTime,
+    rupees,
+    formatVisibility,
+    stripLeadingEmoji,
+    brandMark,
+  };
 })();
