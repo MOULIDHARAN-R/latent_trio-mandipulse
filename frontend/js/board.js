@@ -530,6 +530,32 @@
   $("refreshBtn").onclick = load;
   $("retryBtn").onclick = load;
 
+  // Evening deals by email: POST /subscribe -> AWS sends a "Confirm subscription" email (SNS).
+  function subMessage(tone, text) {
+    $("subMsg").className = "note " + tone;
+    $("subMsgText").textContent = text;
+  }
+  $("subForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = $("subEmail").value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      subMessage("err", "Enter a valid email address.");
+      return;
+    }
+    $("subBtn").disabled = true;
+    try {
+      await api("POST", "/subscribe", { marketId: market, email });
+      subMessage("ok", "Check your inbox and tap “Confirm subscription” in the email from AWS. Deals arrive only after you confirm.");
+      $("subEmail").value = "";
+    } catch (err) {
+      subMessage("err", err.status === 429
+        ? "Too many sign-ups today. Please try again tomorrow."
+        : "Couldn't sign you up: " + err.message);
+    } finally {
+      $("subBtn").disabled = false;
+    }
+  });
+
   load();
   setInterval(load, REFRESH_MS);
   setInterval(tick, 1000);

@@ -17,10 +17,10 @@
 
   // Key labels in English + the vendor's language.
   const LANGS = {
-    "ta-IN": { native: "தமிழ்", sub: "Tamil", name: "தமிழ் Tamil", speak: "தட்டி விலையைச் சொல்லுங்கள்", stop: "நிறுத்த தட்டவும்", wait: "செயலாக்கம்…", save: "சேமி", next: "அடுத்த விலை", saved: "சேமிக்கப்பட்டது", fresh: "புத்துணர்வு சோதனை", expiry: "காலாவதி தேதி" },
-    "hi-IN": { native: "हिन्दी", sub: "Hindi", name: "हिन्दी Hindi", speak: "टैप करें और दाम बोलें", stop: "रोकने के लिए टैप करें", wait: "प्रोसेस हो रहा है…", save: "सेव करें", next: "अगला दाम", saved: "सेव हो गया", fresh: "ताज़गी जाँचें", expiry: "एक्सपायरी देखें" },
-    "te-IN": { native: "తెలుగు", sub: "Telugu", name: "తెలుగు Telugu", speak: "నొక్కి ధర చెప్పండి", stop: "ఆపడానికి నొక్కండి", wait: "ప్రాసెస్ అవుతోంది…", save: "సేవ్ చేయండి", next: "తదుపరి ధర", saved: "సేవ్ అయింది", fresh: "తాజాదనం చూడండి", expiry: "గడువు తేదీ చూడండి" },
-    "en-IN": { native: "English", sub: "India (en-IN)", name: "English", speak: "", stop: "", wait: "", save: "", next: "", saved: "", fresh: "", expiry: "" },
+    "ta-IN": { native: "தமிழ்", sub: "Tamil", name: "தமிழ் Tamil", speak: "தட்டி விலையைச் சொல்லுங்கள்", stop: "நிறுத்த தட்டவும்", wait: "செயலாக்கம்…", save: "சேமி", next: "அடுத்த விலை", saved: "சேமிக்கப்பட்டது", fresh: "புத்துணர்வு சோதனை", expiry: "காலாவதி தேதி", flash: "மாலை தள்ளுபடி" },
+    "hi-IN": { native: "हिन्दी", sub: "Hindi", name: "हिन्दी Hindi", speak: "टैप करें और दाम बोलें", stop: "रोकने के लिए टैप करें", wait: "प्रोसेस हो रहा है…", save: "सेव करें", next: "अगला दाम", saved: "सेव हो गया", fresh: "ताज़गी जाँचें", expiry: "एक्सपायरी देखें", flash: "शाम की छूट" },
+    "te-IN": { native: "తెలుగు", sub: "Telugu", name: "తెలుగు Telugu", speak: "నొక్కి ధర చెప్పండి", stop: "ఆపడానికి నొక్కండి", wait: "ప్రాసెస్ అవుతోంది…", save: "సేవ్ చేయండి", next: "తదుపరి ధర", saved: "సేవ్ అయింది", fresh: "తాజాదనం చూడండి", expiry: "గడువు తేదీ చూడండి", flash: "సాయంత్రం తగ్గింపు" },
+    "en-IN": { native: "English", sub: "India (en-IN)", name: "English", speak: "", stop: "", wait: "", save: "", next: "", saved: "", fresh: "", expiry: "", flash: "" },
   };
   const EXAMPLES = {
     "ta-IN": "“thakkali kilo muppadhu rooba”",
@@ -47,6 +47,9 @@
     boardItems: {}, // cached from GET /board/{marketId} for live reference preview in #confirm
     lastSavedItem: "",
     previewUrl: null,
+    mode: "NORMAL",          // board mode; the Flash clear card shows only in CLEARANCE
+    flashDiscount: 30,
+    flashBusy: false,
   };
 
   const STEP_ORDER = ["setup", "speak", "confirm", "done"];
@@ -160,6 +163,10 @@
     };
     setBiLabel("checkFreshLabel", "Check freshness", "fresh");
     setBiLabel("scanExpiryLabel", "Scan expiry", "expiry");
+    $("flashTitle").textContent = bi("Flash clear", "flash");
+    renderChips("cChips", "cItem", onFlashItem);
+    renderDiscounts();
+    updateFlashPrice();
     if (!window.MediaRecorder || !navigator.mediaDevices) {
       setError("speakErr", "speakErrText", "This browser can't record audio. Use “Type the price instead”.");
       $("mic").disabled = true;
@@ -582,6 +589,87 @@
   $("photoFresh").onchange = (e) => sendPhoto(e.target.files[0], "produce");
   $("photoExpiry").onchange = (e) => sendPhoto(e.target.files[0], "packaged");
 
+  // ---------- Evening flash clear (Part 3 step 1) ----------
+  const DISCOUNTS = [20, 30];
+
+  function renderDiscounts() {
+    const box = $("cDiscounts");
+    box.replaceChildren();
+    for (const d of DISCOUNTS) {
+      const chip = el("button", {
+        type: "button",
+        class: "chip" + (state.flashDiscount === d ? " on" : ""),
+        "aria-pressed": state.flashDiscount === d ? "true" : "false",
+      }, d + "% off");
+      chip.onclick = () => { state.flashDiscount = d; renderDiscounts(); updateFlashPrice(); };
+      box.append(chip);
+    }
+  }
+
+  // Prefill the price from today's median x (1 - discount). The vendor can still edit it.
+  function updateFlashPrice() {
+    const item = normalizeItem($("cItem").value);
+    const band = state.boardItems[item];
+    const unit = $("cUnit").value;
+    const med = band ? Number(band.median) : NaN;
+    if (band && band.unit === unit && isFinite(med) && med > 0) {
+      $("cPrice").value = Math.max(1, Math.round(med * (1 - state.flashDiscount / 100)));
+      $("cPriceHint").textContent = `Typical today ${rupees(med)} /${unit} → ${state.flashDiscount}% off. You can change it.`;
+    } else {
+      $("cPriceHint").textContent = item ? "No board price for this item today. Enter your clearance price." : "";
+    }
+  }
+
+  function onFlashItem() {
+    const band = state.boardItems[normalizeItem($("cItem").value)];
+    if (band && band.unit) $("cUnit").value = band.unit;
+    updateFlashPrice();
+  }
+
+  function setFlashMode(mode) {
+    state.mode = mode === "CLEARANCE" ? "CLEARANCE" : "NORMAL";
+    $("flashCard").classList.toggle("hidden", state.mode !== "CLEARANCE");
+  }
+
+  $("cItem").addEventListener("input", () => { renderChips("cChips", "cItem", onFlashItem); onFlashItem(); });
+  $("cUnit").addEventListener("change", updateFlashPrice);
+
+  $("flashPost").onclick = async () => {
+    if (state.flashBusy) return;
+    const item = normalizeItem($("cItem").value);
+    const price = Number($("cPrice").value);
+    const qtyRaw = $("cQty").value.trim();
+    const qty = qtyRaw === "" ? null : Number(qtyRaw);
+    $("flashOk").classList.add("hidden");
+    if (!item || item.includes("#")) return setError("flashErr", "flashErrText", "Enter the item name.");
+    if (!(price > 0)) return setError("flashErr", "flashErrText", "Enter a clearance price above ₹0.");
+    if (qty !== null && !(qty > 0)) return setError("flashErr", "flashErrText", "Quantity must be above 0, or leave it empty.");
+    setError("flashErr", "flashErrText", "");
+
+    state.flashBusy = true;
+    $("flashPost").disabled = true;
+    try {
+      const unit = $("cUnit").value;
+      const res = await api("POST", "/clearance", {
+        marketId: market, stallId: state.stall, item, qty, unit, price, discountPct: state.flashDiscount,
+      });
+      $("flashOkText").textContent =
+        `${titleCase(item)} · ${rupees(price)} /${unit} (${state.flashDiscount}% off) is on the live board.`
+        + (res && res.notified ? " Email alert sent to subscribers." : "");
+      $("flashOk").classList.remove("hidden");
+    } catch (e) {
+      if (e.status === 409) {
+        setFlashMode("NORMAL");
+        setError("speakErr", "speakErrText", "Evening clearance has ended for today.");
+      } else {
+        setError("flashErr", "flashErrText", "Couldn't post: " + e.message);
+      }
+    } finally {
+      state.flashBusy = false;
+      $("flashPost").disabled = false;
+    }
+  };
+
   // ---------- Done ----------
   function showDone(item, price, unit, res) {
     const local = LANGS[state.lang].saved;
@@ -637,13 +725,23 @@
   $("photoBoardLink").href = "board.html?market=" + mq;
   $("doneBoardLink").href = "board.html?market=" + mq;
 
-  api("GET", "/board/" + mq)
-    .then((d) => {
-      $("market").textContent = (d.market && d.market.name) || market;
-      for (const it of d.items || []) state.boardItems[it.item] = it;
-      if (!$("confirm").classList.contains("hidden")) updateRefPreview();
-    })
-    .catch(() => { $("market").textContent = market; });
+  // Board data: today's bands (confirm-card reference + flash price) and the mode (Flash clear card).
+  // Re-checked every 60 s so the card appears at 4 PM without a reload.
+  function loadBoard() {
+    return api("GET", "/board/" + mq)
+      .then((d) => {
+        $("market").textContent = (d.market && d.market.name) || market;
+        for (const it of d.items || []) state.boardItems[it.item] = it;
+        if (!$("confirm").classList.contains("hidden")) updateRefPreview();
+        const wasOpen = state.mode === "CLEARANCE";
+        setFlashMode(d.mode);
+        if (!wasOpen && state.mode === "CLEARANCE" && !$("cPrice").value) updateFlashPrice();
+      })
+      .catch(() => { if ($("market").textContent === "Loading market…") $("market").textContent = market; });
+  }
+  loadBoard();
+  setInterval(loadBoard, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) loadBoard(); });
 
   if (state.lang && LANGS[state.lang] && state.stall) enterSpeak();
   else { renderSetup(); show("setup"); }

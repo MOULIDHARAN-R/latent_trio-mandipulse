@@ -83,6 +83,64 @@
           <button class="btn btn--ghost" id="changeSetup" type="button">Change stall</button>
         </div>
 
+        <!-- Evening flash clearance: shown only while the board's mode is CLEARANCE (4 PM IST) -->
+        <div class="sheet flash-sheet hidden" id="flashCard" aria-labelledby="flashHeading">
+          <h2 class="panel-h" id="flashHeading" style="font-size:19px">
+            <span data-icon="zap" data-size="19"></span>
+            <span id="flashTitle">Flash clear</span>
+          </h2>
+          <p class="small muted" style="margin:0 0 12px">Evening clearance is open. List leftover stock at a discount; it goes on the live board and shoppers who signed up get an email.</p>
+
+          <label class="field-label" for="cItem" style="margin-top:0">Item</label>
+          <input id="cItem" class="input" list="itemList" maxlength="40" autocomplete="off" placeholder="e.g. tomato">
+          <div class="chip-row" id="cChips" aria-label="Quick item choices"></div>
+
+          <div class="grid2">
+            <div>
+              <label class="field-label" for="cQty">Quantity left</label>
+              <input id="cQty" class="input" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 10">
+            </div>
+            <div>
+              <label class="field-label" for="cUnit">Unit</label>
+              <select id="cUnit" class="select">
+                <option value="kg">kg</option>
+                <option value="g">g</option>
+                <option value="piece">piece</option>
+                <option value="bunch">bunch</option>
+                <option value="dozen">dozen</option>
+                <option value="litre">litre</option>
+                <option value="packet">packet</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="field-label">Discount</label>
+          <div class="chip-row" id="cDiscounts" role="group" aria-label="Discount"></div>
+
+          <label class="field-label" for="cPrice">Clearance price</label>
+          <div class="price-field">
+            <span class="price-prefix" aria-hidden="true">₹</span>
+            <input id="cPrice" class="input" type="number" inputmode="decimal" min="1" step="any" placeholder="0">
+          </div>
+          <p class="field-hint" id="cPriceHint"></p>
+
+          <div id="flashErr" class="note err hidden" role="alert">
+            <span data-icon="triangle-alert" data-size="18"></span>
+            <div class="note-body" id="flashErrText"></div>
+          </div>
+          <div id="flashOk" class="note ok hidden" role="status">
+            <span data-icon="circle-check" data-size="18"></span>
+            <div class="note-body" id="flashOkText"></div>
+          </div>
+
+          <div class="btn-row" style="margin-top:14px">
+            <button id="flashPost" class="btn btn--primary btn--lg" type="button">
+              <span data-icon="zap" data-size="18"></span>
+              <span id="flashPostLabel">Post flash clear</span>
+            </button>
+          </div>
+        </div>
+
         <div class="speak-grid">
           <div class="sheet mic-sheet">
             <div id="micStage" class="mic-stage">

@@ -84,6 +84,26 @@
             </div>
           </section>
 
+          <!-- Evening deals sign-up: in the main column so it is visible on phones without scrolling past the prices -->
+          <section class="deals-bar" aria-labelledby="dealsHeading">
+            <div class="deals-copy">
+              <h2 id="dealsHeading" class="deals-title">
+                <span data-icon="zap" data-size="18"></span>
+                <span>Get evening deals by email</span>
+              </h2>
+              <p class="small ink-2" style="margin:2px 0 0">From 4 PM stalls list leftover stock at a discount. We email you when clearance opens.</p>
+            </div>
+            <form id="subForm" class="deals-form" novalidate>
+              <label class="sr-only" for="subEmail">Your email</label>
+              <input id="subEmail" class="input" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="you@example.com">
+              <button id="subBtn" class="btn btn--primary" type="submit">Email me deals</button>
+            </form>
+            <div id="subMsg" class="note hidden" role="status">
+              <div class="note-body" id="subMsgText"></div>
+            </div>
+            <p class="xs muted deals-foot">Sent by Amazon SNS. Unsubscribe from any email.</p>
+          </section>
+
           <div class="summary-strip" id="summaryStrip">
             <div class="summary-stats" id="summaryStats">Loading today’s stalls…</div>
             <div class="xs muted" id="refreshHint">Auto-refreshes every 20 s</div>

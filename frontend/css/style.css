@@ -1532,3 +1532,44 @@ label.field-label {
   }
   .band-fill, .vis-seg-dense, .vis-seg-mod, .vis-seg-clear { forced-color-adjust: none; }
 }
+
+/* Evening flash clear card (vendor page, CLEARANCE mode only) */
+.flash-sheet {
+  margin-bottom: 16px;
+  border-left: 4px solid var(--clear-bar);
+}
+.flash-sheet .panel-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--clear-ink);
+}
+
+/* Evening deals sign-up bar (board page, above the price list) */
+.deals-bar {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  background: var(--clear-bg);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--clear-bar);
+  border-radius: var(--r-md, 12px);
+}
+.deals-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--clear-ink);
+}
+.deals-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.deals-form .input { flex: 1 1 200px; min-width: 0; min-height: 48px; }
+.deals-form .btn { flex: 0 0 auto; min-height: 48px; }
+.deals-bar .note, .deals-foot { margin: 0; }
+@media (min-width: 760px) {
+  .deals-bar { grid-template-columns: minmax(0, 1fr) minmax(280px, 1.1fr); align-items: center; }
+  .deals-bar .note, .deals-foot { grid-column: 1 / -1; }
+}

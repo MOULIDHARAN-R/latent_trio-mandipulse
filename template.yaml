@@ -225,6 +225,82 @@ Resources:
             Path: /inspect
             Method: POST
 
+  # ---------- Evening clearance + SNS email (Part 3 step 1) ----------
+  # One topic for all markets. Every message carries a marketId attribute; each email subscription has a
+  # filter policy on it. SNS email: first 1,000 a month free.
+  ClearanceTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: MandiPulse
+
+  # No HTTP route: 4 PM IST schedule, or a direct invoke from scripts/clearance_demo.py (like the fog switch).
+  StartClearanceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.start_clearance.handler
+      Environment:
+        Variables:
+          MARKET_IDS: demo
+          TOPIC_ARN: !Ref ClearanceTopic
+          BOARD_URL: https://main.ddxuc9nlh3jja.amplifyapp.com/board.html
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MandiPulseTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt ClearanceTopic.TopicName
+      Events:
+        At4pmIst:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 16 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            Description: MandiPulse evening clearance opens at 4 PM IST
+
+  ClearanceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.clearance.handler
+      Environment:
+        Variables:
+          TOPIC_ARN: !Ref ClearanceTopic
+          BOARD_URL: https://main.ddxuc9nlh3jja.amplifyapp.com/board.html
+          CLEARANCE_DAILY_LIMIT: "50"  # flash-clear posts per day (each one emails subscribers)
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MandiPulseTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt ClearanceTopic.TopicName
+      Events:
+        Clearance:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MandiPulseApi
+            Path: /clearance
+            Method: POST
+
+  SubscribeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.subscribe.handler
+      Environment:
+        Variables:
+          TOPIC_ARN: !Ref ClearanceTopic
+          SUBSCRIBE_DAILY_LIMIT: "20"  # each sign-up makes AWS send a confirmation email
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MandiPulseTable
+        - Statement:
+            - Effect: Allow
+              Action: sns:Subscribe
+              Resource: !Ref ClearanceTopic
+      Events:
+        Subscribe:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MandiPulseApi
+            Path: /subscribe
+            Method: POST
+
 Outputs:
   ApiUrl:
     Description: Base URL of the MandiPulse HTTP API
@@ -235,3 +311,7 @@ Outputs:
     Value: !Ref MediaBucket
   RefreshFogFunctionName:
     Value: !Ref RefreshFogFunction
+  StartClearanceFunctionName:
+    Value: !Ref StartClearanceFunction
+  ClearanceTopicArn:
+    Value: !Ref ClearanceTopic
