@@ -16,6 +16,8 @@
   $("ctaBoard").href = "board.html?market=" + mq;
   $("ctaVendor").href = "vendor.html?market=" + mq;
   $("snapLink").href = "board.html?market=" + mq;
+  // The printed QR opens the demo market only, so hide it for other markets.
+  $("gateQr").classList.toggle("hidden", market !== "demo");
 
   const boardUrl = new URL("board.html?market=" + mq, location.href).href;
   $("copyBtn").onclick = async () => {

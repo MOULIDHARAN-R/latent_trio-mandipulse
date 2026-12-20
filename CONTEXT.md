@@ -32,7 +32,7 @@
 | 2     | 6    | Feature freeze 11 PM Sat                                                            | all                 | todo                                                                                                 |
 | 3     | 1    | Clearance + SNS email (`/clearance`, `/subscribe`, 4 PM schedule) — see "Next: Part 3" at the end | A (decided Dec 20) | done + pushed (Dec 20)                                                                               |
 | 3     | 2    | Architecture diagram `docs/architecture.png`                                         | A                   | done + pushed (Dec 20)                                                                               |
-| 3     | 3-5  | README, QR code, video, writeup, submission (8 PM target, midnight cutoff)           | assign              | todo                                                                                                 |
+| 3     | 3-5  | README, QR code, video, writeup, submission (8 PM target, midnight cutoff)           | A (README + QR); video/writeup assign | in progress (A, Dec 20): README + QR done, not pushed; video, writeup, submission todo |
 
 Status values: `todo` · `in progress (name, time)` · `done + pushed (date)`.
 
@@ -788,6 +788,10 @@ Post ✅ in the group when done.
   - Demo switch: `py -3.12 scripts/clearance_demo.py on` (`--no-email` to skip the email) / `off`. Offline tests: `py -3.12 scripts/test_clearance.py`.
 
 - **Part 3 step 2 DONE (Member A, Dec 20, ~2 PM IST): `docs/architecture.png`** (3200x1800) + editable `docs/architecture.svg`, drawn by `scripts/make_architecture.py` (plain boxes, **no AWS Architecture Icons, so nothing to credit**), PNG rendered with headless Chrome (command in the script's docstring). Shows only what is deployed (checked with `aws lambda list-functions`): phones → Amplify + API Gateway (throttled, daily caps) → 8 API Lambdas + 2 scheduled (startClearance 16:00 IST, refreshFog every 15 min) → S3, Transcribe, Bedrock (Claude Haiku 4.5), DynamoDB, SNS → shopper inbox; Open-Meteo outside AWS; SAM, CloudWatch Logs, IAM roles, region ap-southeast-2 in the footer. Use it in the README and the 2:40 video shot. **Next: Part 3 steps 3-5** (README, QR code, video, writeup, submit by 8 PM).
+
+- **Part 3 step 3 README + QR (Member A, Dec 20, ~2:30 PM IST), not committed yet.**
+  - QR: `scripts/make_qr.py` (local, `segno` BSD-3, `py -3.12 -m pip install --user segno`) → `frontend/assets/qr-demo.png` (784 px) + `qr-demo.svg`, opens `https://main.ddxuc9nlh3jja.amplifyapp.com/board.html?market=demo`, error correction Q. **Scan it with a phone before recording.** Shown on the landing page (`#gateQr`, hidden for markets other than demo) and in the README. The landing page's "Built on AWS" line now includes SNS. **Frontend must be redeployed** (`deploy_frontend.py`) for the QR to show live.
+  - README rewritten: pitch, live links, QR, problem + personas, features, **system architecture** (diagram, components table, Lambda table, price flow, data model, safety/cost guards), API, repo layout, run-it-yourself, honest limits, AI tools, team, credits (segno + Open-Meteo CC BY 4.0 added). **Still to add:** screenshots (placeholder comment in README) and team member names.
 
 ### Next: Part 2 step 5 (Member B, UI polish), as of Dec 19, ~5:10 PM IST (updated 5:50 PM)
 Steps 1-4 are done + pushed (C still owes the near-expiry packet photo test; it needs no code). Feature freeze 11 PM Sat. **B: the hardening commit above changed `frontend/js/common.js`, `frontend/js/vendor.js` and `frontend/vendor.html`, so run `git pull` before editing them.** Then:

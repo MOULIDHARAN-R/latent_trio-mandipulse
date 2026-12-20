@@ -54,6 +54,14 @@
             </button>
             <span id="marketCaption">Demo market: Thiruparankundram Sunday Sandhai</span>
           </div>
+          <!-- Market gate QR (scripts/make_qr.py): opens the demo market's live board -->
+          <figure id="gateQr" class="gate-qr">
+            <img src="assets/qr-demo.png" width="132" height="132" alt="QR code that opens the live price board for the demo market">
+            <figcaption>
+              <strong>Scan at the market gate</strong>
+              <span>Point your phone camera here to open today’s live fair-price board. No app, no login.</span>
+            </figcaption>
+          </figure>
         </div>
 
         <aside class="snapshot" aria-label="Live market snapshot">
@@ -99,7 +107,7 @@
         </ul>
 
         <p class="aws-line">
-          <strong>Built on AWS:</strong> Amplify Hosting · API Gateway · Lambda · DynamoDB · S3 · Transcribe · Bedrock (Claude Haiku 4.5) · EventBridge Scheduler · CloudWatch Logs. Weather from Open-Meteo.
+          <strong>Built on AWS:</strong> Amplify Hosting · API Gateway · Lambda · DynamoDB · S3 · Transcribe · Bedrock (Claude Haiku 4.5) · EventBridge Scheduler · SNS · CloudWatch Logs. Weather from Open-Meteo.
         </p>
       </section>
     </main>
