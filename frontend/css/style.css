@@ -1595,3 +1595,6 @@ label.field-label {
 }
 .gate-qr figcaption { display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); }
 .gate-qr figcaption strong { color: var(--ink); font-size: 15.5px; }
+
+/* Vendor messages: the vendor's language on its own line under the English text */
+.msg-local { display: block; margin-top: 3px; font-weight: 500; }

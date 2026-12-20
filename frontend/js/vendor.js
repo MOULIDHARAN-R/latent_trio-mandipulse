@@ -34,6 +34,87 @@
     return local ? en + " · " + local : en;
   }
 
+  // System messages: shown in English with the vendor's language under it (ta / hi / te).
+  // Free text from the AI model (e.g. a freshness label) stays in English; the fixed parts are translated.
+  const MSG = {
+    tooShort: { ta: "மிகவும் குறுகியது. இன்னும் கொஞ்சம் நேரம் பேசுங்கள்.", hi: "बहुत छोटा है। थोड़ा और देर तक दाम बोलें।", te: "చాలా చిన్నది. ఇంకొంచెం సేపు ధర చెప్పండి." },
+    listening: { ta: "கேட்கிறது… தெளிவாகப் பேசுங்கள்.", hi: "सुन रहे हैं… साफ़ बोलें।", te: "వింటున్నాం… స్పష్టంగా మాట్లాడండి." },
+    uploadAudio: { ta: "ஒலி பதிவேற்றப்படுகிறது…", hi: "आवाज़ अपलोड हो रही है…", te: "ఆడియో అప్‌లోడ్ అవుతోంది…" },
+    reading: { ta: "விலையைப் படிக்கிறது…", hi: "दाम पढ़ रहे हैं…", te: "ధర చదువుతున్నాం…" },
+    micBlocked: { ta: "மைக் அனுமதி இல்லை. மைக்கை அனுமதிக்கவும் அல்லது விலையைத் தட்டச்சு செய்யவும்.", hi: "माइक की अनुमति नहीं है। माइक चालू करें या दाम टाइप करें।", te: "మైక్ అనుమతి లేదు. మైక్‌ను అనుమతించండి లేదా ధర టైప్ చేయండి." },
+    noRecorder: { ta: "இந்த உலாவியில் பதிவு செய்ய முடியாது. விலையைத் தட்டச்சு செய்யவும்.", hi: "इस ब्राउज़र में रिकॉर्ड नहीं हो सकता। दाम टाइप करें।", te: "ఈ బ్రౌజర్‌లో రికార్డ్ చేయలేము. ధర టైప్ చేయండి." },
+    voiceFailed: { ta: "மன்னிக்கவும், புரியவில்லை. மீண்டும் முயலவும் அல்லது விலையைத் தட்டச்சு செய்யவும்.", hi: "माफ़ कीजिए, समझ नहीं आया। फिर से बोलें या दाम टाइप करें।", te: "క్షమించండి, అర్థం కాలేదు. మళ్ళీ ప్రయత్నించండి లేదా ధర టైప్ చేయండి." },
+    extractFail: { ta: "விலையைத் தானாகப் படிக்க முடியவில்லை. கீழே உள்ளிடவும்.", hi: "दाम अपने-आप नहीं पढ़ पाए। नीचे भरें।", te: "ధరను ఆటోమేటిక్‌గా చదవలేకపోయాం. కింద నమోదు చేయండి." },
+    enterItem: { ta: "பொருளின் பெயரை உள்ளிடவும்.", hi: "सामान का नाम भरें।", te: "వస్తువు పేరు నమోదు చేయండి." },
+    enterPrice: { ta: "₹0-க்கு மேல் விலையை உள்ளிடவும்.", hi: "₹0 से ज़्यादा दाम भरें।", te: "₹0 కంటే ఎక్కువ ధర నమోదు చేయండి." },
+    qtyInvalid: { ta: "அளவு 0-க்கு மேல் இருக்க வேண்டும், அல்லது காலியாக விடவும்.", hi: "मात्रा 0 से ज़्यादा हो, या खाली छोड़ दें।", te: "పరిమాణం 0 కంటే ఎక్కువ ఉండాలి, లేదా ఖాళీగా వదలండి." },
+    saveFailed: { ta: "சேமிக்க முடியவில்லை. மீண்டும் முயலவும்.", hi: "सेव नहीं हुआ। फिर से कोशिश करें।", te: "సేవ్ కాలేదు. మళ్ళీ ప్రయత్నించండి." },
+    checkPrice: {
+      ta: (m, u) => `இந்த விலையைச் சரிபார்க்கவும். இங்கே பெரும்பாலான கடைகளில் சுமார் ${m} /${u}.`,
+      hi: (m, u) => `यह दाम जाँच लें। यहाँ ज़्यादातर दुकानें लगभग ${m} /${u} लेती हैं।`,
+      te: (m, u) => `ఈ ధరను మళ్ళీ చూడండి. ఇక్కడ చాలా దుకాణాల్లో సుమారు ${m} /${u}.`,
+    },
+    enterStall: { ta: "கடையின் பெயர் அல்லது எண்ணை உள்ளிடவும்.", hi: "दुकान का नाम या नंबर भरें।", te: "దుకాణం పేరు లేదా నంబర్ నమోదు చేయండి." },
+    reserved: { ta: "இந்தப் பெயர் டெமோவுக்கு ஒதுக்கப்பட்டது. வேறு பெயர் தேர்வு செய்யவும்.", hi: "यह नाम डेमो के लिए है। दूसरा नाम चुनें।", te: "ఈ పేరు డెమో కోసం. వేరే పేరు ఎంచుకోండి." },
+    preparingPhoto: { ta: "புகைப்படம் தயாராகிறது…", hi: "फ़ोटो तैयार हो रही है…", te: "ఫోటో సిద్ధమవుతోంది…" },
+    uploading: { ta: "பதிவேற்றப்படுகிறது…", hi: "अपलोड हो रहा है…", te: "అప్‌లోడ్ అవుతోంది…" },
+    checkingPhoto: { ta: "புகைப்படம் சோதிக்கப்படுகிறது…", hi: "फ़ोटो जाँची जा रही है…", te: "ఫోటో పరిశీలిస్తున్నాం…" },
+    savingBadge: { ta: "பேட்ஜ் சேமிக்கப்படுகிறது…", hi: "बैज सेव हो रहा है…", te: "బ్యాడ్జ్ సేవ్ అవుతోంది…" },
+    photoFailed: { ta: "மன்னிக்கவும், புகைப்படச் சோதனை தோல்வியடைந்தது. மீண்டும் முயலவும்.", hi: "माफ़ कीजिए, फ़ोटो जाँच नहीं हो पाई। फिर से कोशिश करें।", te: "క్షమించండి, ఫోటో పరిశీలన విఫలమైంది. మళ్ళీ ప్రయత్నించండి." },
+    pickItemFirst: { ta: "முதலில் பொருளைத் தேர்ந்தெடுக்கவும் (உதா. தக்காளி).", hi: "पहले सामान चुनें (जैसे टमाटर)।", te: "ముందుగా వస్తువును ఎంచుకోండి (ఉదా. టమాటా)." },
+    published: { ta: "பலகையில் வெளியிடப்பட்டது.", hi: "बोर्ड पर दिख रहा है।", te: "బోర్డుపై ప్రచురించబడింది." },
+    grade: { ta: (g) => `தரம் ${g}.`, hi: (g) => `ग्रेड ${g}।`, te: (g) => `గ్రేడ్ ${g}.` },
+    bestWithin: {
+      ta: (h) => `${h} மணி நேரத்துக்குள் பயன்படுத்தவும்.`,
+      hi: (h) => `${h} घंटे के अंदर इस्तेमाल करें।`,
+      te: (h) => `${h} గంటల్లోపు వాడండి.`,
+    },
+    expired: {
+      ta: (d) => `காலாவதியானது (${d}). விற்க வேண்டாம்.`,
+      hi: (d) => `एक्सपायर हो चुका (${d})। न बेचें।`,
+      te: (d) => `గడువు ముగిసింది (${d}). అమ్మవద్దు.`,
+    },
+    nearExpiry: {
+      ta: (d) => `விரைவில் காலாவதியாகும்: ${d}.`,
+      hi: (d) => `जल्द एक्सपायर होगा: ${d}।`,
+      te: (d) => `త్వరలో గడువు ముగుస్తుంది: ${d}.`,
+    },
+    goodUntil: {
+      ta: (d) => `${d} வரை நல்லது.`,
+      hi: (d) => `${d} तक ठीक है।`,
+      te: (d) => `${d} వరకు బాగుంటుంది.`,
+    },
+    unclear: { ta: "காலாவதி தேதி தெளிவாக இல்லை. நெருக்கமான, தெளிவான புகைப்படம் எடுக்கவும்.", hi: "एक्सपायरी तारीख साफ़ नहीं है। पास से साफ़ फ़ोटो लें।", te: "గడువు తేదీ స్పష్టంగా లేదు. దగ్గరగా, స్పష్టమైన ఫోటో తీయండి." },
+    mismatch: {
+      ta: (seen, typed) => `இந்தப் புகைப்படம் ${typed} அல்ல, ${seen} போலத் தெரிகிறது. எது சரி?`,
+      hi: (seen, typed) => `यह फ़ोटो ${typed} नहीं, ${seen} जैसी दिखती है। कौन सा सही है?`,
+      te: (seen, typed) => `ఈ ఫోటో ${typed} కాదు, ${seen} లాగా ఉంది. ఏది సరైనది?`,
+    },
+    flashOk: {
+      ta: (d) => `${d}% தள்ளுபடியுடன் பலகையில் உள்ளது.`,
+      hi: (d) => `${d}% छूट के साथ बोर्ड पर है।`,
+      te: (d) => `${d}% తగ్గింపుతో బోర్డుపై ఉంది.`,
+    },
+    emailSent: { ta: "வாடிக்கையாளர்களுக்கு மின்னஞ்சல் அனுப்பப்பட்டது.", hi: "ग्राहकों को ईमेल भेजा गया।", te: "వినియోగదారులకు ఈమెయిల్ పంపబడింది." },
+    clearanceEnded: { ta: "இன்றைய மாலை தள்ளுபடி முடிந்தது.", hi: "आज की शाम की छूट खत्म हो गई।", te: "ఈరోజు సాయంత్రం తగ్గింపు ముగిసింది." },
+    postFailed: { ta: "பதிவிட முடியவில்லை. மீண்டும் முயலவும்.", hi: "पोस्ट नहीं हुआ। फिर से कोशिश करें।", te: "పోస్ట్ కాలేదు. మళ్ళీ ప్రయత్నించండి." },
+  };
+
+  // The vendor-language text for a message key ("" for English or a missing entry).
+  function tr(key, ...args) {
+    const short = String(state.lang || "").slice(0, 2);
+    const v = MSG[key] && MSG[key][short];
+    return typeof v === "function" ? v(...args) : (v || "");
+  }
+
+  // Put English text and its vendor-language line into a node (the local line goes underneath).
+  function biText(node, en, local) {
+    node.replaceChildren(
+      el("span", {}, en),
+      local ? el("span", { class: "msg-local", lang: String(state.lang || "").slice(0, 2) }, local) : null,
+    );
+  }
+
   const state = {
     lang: localStorage.getItem("mp.lang") || "",
     stall: localStorage.getItem("mp.stall") || "",
@@ -65,21 +146,23 @@
     window.scrollTo(0, 0);
   }
 
-  function setError(boxId, textId, msg) {
-    $(textId).textContent = msg || "";
+  function setError(boxId, textId, msg, local) {
+    if (msg) biText($(textId), msg, local);
+    else $(textId).replaceChildren();
     $(boxId).classList.toggle("hidden", !msg);
   }
 
-  function setStatus(id, text, spinning) {
+  function setStatus(id, text, spinning, local) {
     const node = $(id);
     if (!text) {
       node.replaceChildren();
       return;
     }
+    const label = el("span", {}, text + (local ? " · " + local : ""));
     if (spinning) {
-      node.replaceChildren(icon("loader-circle", { size: 16, class: "spin" }), el("span", {}, text));
+      node.replaceChildren(icon("loader-circle", { size: 16, class: "spin" }), label);
     } else {
-      node.replaceChildren(el("span", {}, text));
+      node.replaceChildren(label);
     }
   }
 
@@ -132,8 +215,8 @@
   $("setupDone").onclick = () => {
     const stall = $("stallInput").value.trim().toLowerCase().replace(/\s+/g, "-");
     if (!state.lang) return setError("setupErr", "setupErrText", "Pick your language first.");
-    if (!stall || stall.includes("#")) return setError("setupErr", "setupErrText", "Enter a stall name or number (no #).");
-    if (SEED_STALLS.test(stall)) return setError("setupErr", "setupErrText", "That name is reserved for demo data. Pick another.");
+    if (!stall || stall.includes("#")) return setError("setupErr", "setupErrText", "Enter a stall name or number (no #).", tr("enterStall"));
+    if (SEED_STALLS.test(stall)) return setError("setupErr", "setupErrText", "That name is reserved for demo data. Pick another.", tr("reserved"));
     setError("setupErr", "setupErrText", "");
     state.stall = stall;
     localStorage.setItem("mp.lang", state.lang);
@@ -168,7 +251,7 @@
     renderDiscounts();
     updateFlashPrice();
     if (!window.MediaRecorder || !navigator.mediaDevices) {
-      setError("speakErr", "speakErrText", "This browser can't record audio. Use “Type the price instead”.");
+      setError("speakErr", "speakErrText", "This browser can't record audio. Use “Type the price instead”.", tr("noRecorder"));
       $("mic").disabled = true;
     }
     show("speak");
@@ -241,7 +324,7 @@
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
-      return setError("speakErr", "speakErrText", "Microphone blocked. Allow the mic for this site, or type the price instead.");
+      return setError("speakErr", "speakErrText", "Microphone blocked. Allow the mic for this site, or type the price instead.", tr("micBlocked"));
     }
     const mimeType = pickMimeType();
     const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
@@ -255,7 +338,7 @@
       const blob = new Blob(state.chunks, { type });
       if (Date.now() - state.startedAt < MIN_RECORD_MS || blob.size < 1000) {
         setMic("idle");
-        setStatus("status", "Too short. Hold on a moment longer and speak the price.", false);
+        setStatus("status", "Too short. Hold on a moment longer and speak the price.", false, tr("tooShort"));
         return;
       }
       processAudio(blob, type);
@@ -265,7 +348,7 @@
     state.stopTimer = setTimeout(stopRecording, MAX_RECORD_MS);
     setMic("recording");
     startRecMeter();
-    setStatus("status", "Listening… speak clearly.", false);
+    setStatus("status", "Listening… speak clearly.", false, tr("listening"));
   }
 
   function stopRecording() {
@@ -280,13 +363,13 @@
     state.busy = true;
     setMic("busy");
     try {
-      setStatus("status", "Step 1 of 2 · Uploading audio…", true);
+      setStatus("status", "Step 1 of 2 · Uploading audio…", true, tr("uploadAudio"));
       const up = await api("POST", "/upload-url", { kind: "audio", contentType: type });
       // The PUT must send exactly the Content-Type that was signed (plain, without ;codecs=...).
       const put = await fetch(up.url, { method: "PUT", headers: { "Content-Type": up.contentType || type }, body: blob });
       if (!put.ok) throw new Error("upload failed (" + put.status + ")");
 
-      setStatus("status", "Step 2 of 2 · Transcribing & reading price (~10–20 s)…", true);
+      setStatus("status", "Step 2 of 2 · Transcribing & reading price (~10–20 s)…", true, tr("reading"));
       const { jobId } = await api("POST", "/voice", { marketId: market, stallId: state.stall, lang: state.lang, audioKey: up.key });
 
       const t0 = Date.now();
@@ -296,13 +379,13 @@
         result = await api("GET", "/voice/" + encodeURIComponent(jobId));
         if (result.status !== "IN_PROGRESS") break;
         const s = Math.round((Date.now() - t0) / 1000);
-        setStatus("status", "Step 2 of 2 · Reading speech… " + s + " s", true);
+        setStatus("status", "Step 2 of 2 · Reading speech… " + s + " s", true, tr("reading"));
         if (Date.now() - t0 > POLL_TIMEOUT_MS) throw new Error("took too long");
       }
       if (result.status === "FAILED") throw new Error("couldn't understand the audio" + (result.reason ? " (" + result.reason + ")" : ""));
       openConfirm(result.transcript || "", result.extracted || null);
     } catch (e) {
-      setError("speakErr", "speakErrText", "Sorry: " + e.message + ". Try again, or type the price.");
+      setError("speakErr", "speakErrText", "Sorry: " + e.message + ". Try again, or type the price.", tr("voiceFailed"));
       setStatus("status", "", false);
       setMic("idle");
     } finally {
@@ -379,8 +462,9 @@
     const outlier = isFinite(price) && price > 0 && unit === band.unit && n >= 2 && isFinite(med)
       && (price < med * 0.5 || price > med * 1.5);
     if (outlier) {
-      $("preWarnText").textContent =
-        `Double-check ${rupees(price)} /${unit}. Most stalls here report about ${rupees(med)} /${unit}.`;
+      biText($("preWarnText"),
+        `Double-check ${rupees(price)} /${unit}. Most stalls here report about ${rupees(med)} /${unit}.`,
+        tr("checkPrice", rupees(med), unit));
       warn.classList.remove("hidden");
     } else {
       warn.classList.add("hidden");
@@ -393,6 +477,7 @@
     $("heard").textContent = transcript;
     $("heardWrap").classList.toggle("hidden", !transcript);
     $("extractNote").classList.toggle("hidden", !!extracted || !!typed);
+    biText($("extractNoteText"), "Couldn’t read the price automatically. Please enter it below.", tr("extractFail"));
     const x = extracted || {};
     $("fItem").value = x.item || "";
     $("fPrice").value = x.price ?? "";
@@ -422,9 +507,9 @@
     const price = Number($("fPrice").value);
     const qtyRaw = $("fQty").value.trim();
     const qty = qtyRaw === "" ? null : Number(qtyRaw);
-    if (!item || item.includes("#")) return setError("confirmErr", "confirmErrText", "Enter the item name.");
-    if (!(price > 0)) return setError("confirmErr", "confirmErrText", "Enter a price above ₹0.");
-    if (qty !== null && !(qty > 0)) return setError("confirmErr", "confirmErrText", "Quantity must be above 0, or leave it empty.");
+    if (!item || item.includes("#")) return setError("confirmErr", "confirmErrText", "Enter the item name.", tr("enterItem"));
+    if (!(price > 0)) return setError("confirmErr", "confirmErrText", "Enter a price above ₹0.", tr("enterPrice"));
+    if (qty !== null && !(qty > 0)) return setError("confirmErr", "confirmErrText", "Quantity must be above 0, or leave it empty.", tr("qtyInvalid"));
 
     $("save").disabled = true;
     setError("confirmErr", "confirmErrText", "");
@@ -438,7 +523,7 @@
       state.lastSavedItem = item;
       showDone(item, price, unit, res);
     } catch (e) {
-      setError("confirmErr", "confirmErrText", "Couldn't save: " + e.message);
+      setError("confirmErr", "confirmErrText", "Couldn't save: " + e.message, tr("saveFailed"));
       $("save").disabled = false;
     }
   };
@@ -469,20 +554,24 @@
   }
 
   function badgeSummary(b) {
+    const localItem = localName(b.item, state.lang.slice(0, 2));
+    const pre = localItem ? localItem + ": " : "";
+    const withPublished = (local) => (local ? pre + local + " " + tr("published") : "");
     if (b.mode === "packaged") {
       const name = titleCase(b.item);
-      if (b.expired) return { tone: "err", iconName: "circle-x", text: `${name}: expired (${b.expDate}). Do not sell.` };
-      if (b.nearExpiry) return { tone: "warn", iconName: "triangle-alert", text: `${name}: ${b.label} (${b.expDate}).` };
-      if (b.expDate) return { tone: "ok", iconName: "shield-check", text: `${name}: good until ${b.expDate}.` };
-      return { tone: "warn", iconName: "package", text: `${name}: ${b.label || "couldn't read the expiry date. Try a closer, sharper photo."}` };
+      if (b.expired) return { tone: "err", iconName: "circle-x", text: `${name}: expired (${b.expDate}). Do not sell.`, local: withPublished(tr("expired", b.expDate)) };
+      if (b.nearExpiry) return { tone: "warn", iconName: "triangle-alert", text: `${name}: ${b.label} (${b.expDate}).`, local: withPublished(tr("nearExpiry", b.expDate)) };
+      if (b.expDate) return { tone: "ok", iconName: "shield-check", text: `${name}: good until ${b.expDate}.`, local: withPublished(tr("goodUntil", b.expDate)) };
+      return { tone: "warn", iconName: "package", text: `${name}: ${b.label || "couldn't read the expiry date. Try a closer, sharper photo."}`, local: withPublished(tr("unclear")) };
     }
     const grade = b.grade ? "Grade " + b.grade + " · " : "";
     const hrs = b.bestWithinHrs != null ? " Best within " + b.bestWithinHrs + " h." : "";
-    const local = localName(b.item, state.lang.slice(0, 2));
+    const localParts = [b.grade ? tr("grade", b.grade) : "", b.bestWithinHrs != null ? tr("bestWithin", b.bestWithinHrs) : ""].filter(Boolean);
     return {
       tone: b.grade === "C" ? "warn" : "ok",
       iconName: b.grade === "C" ? "triangle-alert" : "shield-check",
-      text: `${titleCase(b.item)}${local ? " (" + local + ")" : ""}: ${grade}${b.label || "checked"}.${hrs}`,
+      text: `${titleCase(b.item)}${localItem ? " (" + localItem + ")" : ""}: ${grade}${b.label || "checked"}.${hrs}`,
+      local: localParts.length ? withPublished(localParts.join(" ")) : "",
     };
   }
 
@@ -490,10 +579,10 @@
     if (state.busy) return;
     setError("photoErr", "photoErrText", "");
     const item = normalizeItem($("pItem").value);
-    if (item.includes("#")) return setError("photoErr", "photoErrText", "Item name can't contain #.");
+    if (item.includes("#")) return setError("photoErr", "photoErrText", "Item name can't contain #.", tr("enterItem"));
     if (mode === "produce" && !item) {
       $("pItem").focus();
-      return setError("photoErr", "photoErrText", "Pick or type the item first (e.g. tomato), so the badge sits under the right price.");
+      return setError("photoErr", "photoErrText", "Pick or type the item first (e.g. tomato), so the badge sits under the right price.", tr("pickItemFirst"));
     }
     const input = mode === "produce" ? $("photoFresh") : $("photoExpiry");
     input.value = "";
@@ -521,18 +610,18 @@
     $("photoAsk").classList.add("hidden");
     setError("photoErr", "photoErrText", "");
     try {
-      setStatus("photoStatus", "Preparing photo…", true);
+      setStatus("photoStatus", "Preparing photo…", true, tr("preparingPhoto"));
       const { blob, width, height } = await shrinkPhoto(file);
       showPhotoPreview(blob, width, height, mode);
-      setStatus("photoStatus", "Uploading…", true);
+      setStatus("photoStatus", "Uploading…", true, tr("uploading"));
       const up = await api("POST", "/upload-url", { kind: "image", contentType: "image/jpeg" });
       const put = await fetch(up.url, { method: "PUT", headers: { "Content-Type": up.contentType || "image/jpeg" }, body: blob });
       if (!put.ok) throw new Error("upload failed (" + put.status + ")");
-      setStatus("photoStatus", "Checking photo… ~5–15 s", true);
+      setStatus("photoStatus", "Checking photo… ~5–15 s", true, tr("checkingPhoto"));
       const item = normalizeItem($("pItem").value);
       await inspect({ item: item || null, imageKey: up.key, mode });
     } catch (e) {
-      setError("photoErr", "photoErrText", "Sorry: " + e.message + ". Try again.");
+      setError("photoErr", "photoErrText", "Sorry: " + e.message + ". Try again.", tr("photoFailed"));
       setStatus("photoStatus", "", false);
     } finally {
       photoBusy(false);
@@ -545,7 +634,7 @@
       const sum = badgeSummary(res.badge);
       $("photoResult").className = "note " + sum.tone;
       $("photoResultIcon").replaceChildren(icon(sum.iconName, { size: 18 }));
-      $("photoResultText").textContent = sum.text + " Published to the board.";
+      biText($("photoResultText"), sum.text + " Published to the board.", sum.local);
       $("photoResult").classList.remove("hidden");
       setStatus("photoStatus", "", false);
     } catch (e) {
@@ -560,11 +649,11 @@
     const choose = async (body) => {
       $("photoAsk").classList.add("hidden");
       photoBusy(true);
-      setStatus("photoStatus", "Saving badge…", true);
+      setStatus("photoStatus", "Saving badge…", true, tr("savingBadge"));
       try {
         await inspect(body);
       } catch (e) {
-        setError("photoErr", "photoErrText", "Sorry: " + e.message + ". Try again.");
+        setError("photoErr", "photoErrText", "Sorry: " + e.message + ". Try again.", tr("photoFailed"));
         setStatus("photoStatus", "", false);
       } finally {
         photoBusy(false);
@@ -577,7 +666,10 @@
     $("photoAsk").replaceChildren(
       icon("triangle-alert", { size: 18 }),
       el("div", { class: "note-body" },
-        el("p", { style: "margin:0 0 10px;font-weight:600" }, `This photo looks like ${label(seen)}, not ${label(typed)}. Which item is it?`),
+        el("p", { style: "margin:0 0 10px;font-weight:600" }, `This photo looks like ${label(seen)}, not ${label(typed)}. Which item is it?`,
+          tr("mismatch", label(seen), label(typed))
+            ? el("span", { class: "msg-local", lang: state.lang.slice(0, 2) }, tr("mismatch", label(seen), label(typed)))
+            : null),
         el("div", { class: "btn-row" }, useSeen, keepTyped),
       ),
     );
@@ -641,9 +733,9 @@
     const qtyRaw = $("cQty").value.trim();
     const qty = qtyRaw === "" ? null : Number(qtyRaw);
     $("flashOk").classList.add("hidden");
-    if (!item || item.includes("#")) return setError("flashErr", "flashErrText", "Enter the item name.");
-    if (!(price > 0)) return setError("flashErr", "flashErrText", "Enter a clearance price above ₹0.");
-    if (qty !== null && !(qty > 0)) return setError("flashErr", "flashErrText", "Quantity must be above 0, or leave it empty.");
+    if (!item || item.includes("#")) return setError("flashErr", "flashErrText", "Enter the item name.", tr("enterItem"));
+    if (!(price > 0)) return setError("flashErr", "flashErrText", "Enter a clearance price above ₹0.", tr("enterPrice"));
+    if (qty !== null && !(qty > 0)) return setError("flashErr", "flashErrText", "Quantity must be above 0, or leave it empty.", tr("qtyInvalid"));
     setError("flashErr", "flashErrText", "");
 
     state.flashBusy = true;
@@ -653,16 +745,22 @@
       const res = await api("POST", "/clearance", {
         marketId: market, stallId: state.stall, item, qty, unit, price, discountPct: state.flashDiscount,
       });
-      $("flashOkText").textContent =
+      const localItem = localName(item, state.lang.slice(0, 2));
+      const flashLocal = tr("flashOk", state.flashDiscount);
+      biText($("flashOkText"),
         `${titleCase(item)} · ${rupees(price)} /${unit} (${state.flashDiscount}% off) is on the live board.`
-        + (res && res.notified ? " Email alert sent to subscribers." : "");
+        + (res && res.notified ? " Email alert sent to subscribers." : ""),
+        flashLocal
+          ? (localItem ? localItem + " · " : "") + rupees(price) + " /" + unit + " · " + flashLocal
+            + (res && res.notified ? " " + tr("emailSent") : "")
+          : "");
       $("flashOk").classList.remove("hidden");
     } catch (e) {
       if (e.status === 409) {
         setFlashMode("NORMAL");
-        setError("speakErr", "speakErrText", "Evening clearance has ended for today.");
+        setError("speakErr", "speakErrText", "Evening clearance has ended for today.", tr("clearanceEnded"));
       } else {
-        setError("flashErr", "flashErrText", "Couldn't post: " + e.message);
+        setError("flashErr", "flashErrText", "Couldn't post: " + e.message, tr("postFailed"));
       }
     } finally {
       state.flashBusy = false;
@@ -679,9 +777,13 @@
 
     const band = res && res.band;
     const warn = Boolean(res && res.priceWarning && band);
-    $("warnMsgText").textContent = warn
-      ? `Check this price? Most stalls here charge about ${rupees(band.median)} /${band.unit}. If it's wrong, record it again.`
-      : "";
+    if (warn) {
+      biText($("warnMsgText"),
+        `Check this price? Most stalls here charge about ${rupees(band.median)} /${band.unit}. If it's wrong, record it again.`,
+        tr("checkPrice", rupees(band.median), band.unit));
+    } else {
+      $("warnMsgText").replaceChildren();
+    }
     $("warnMsg").classList.toggle("hidden", !warn);
 
     if (band) {
