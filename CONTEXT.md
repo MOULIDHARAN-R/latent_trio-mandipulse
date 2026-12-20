@@ -30,7 +30,9 @@
 | 2     | 3-4  | `/inspect` produce (freshness) + packaged (expiry) + vendor photo buttons           | C                   | done + pushed (Dec 19); near-expiry packet photo still to test                                       |
 | 2     | 5    | UI polish pass (outsider tests the vendor page, fix what confuses them)             | B                   | todo                                                                                                 |
 | 2     | 6    | Feature freeze 11 PM Sat                                                            | all                 | todo                                                                                                 |
-| 3     | 1-5  | Clearance + SNS (optional), diagram, README, video, submission by 8 PM Sun          | assign after Part 2 | todo                                                                                                 |
+| 3     | 1    | Clearance + SNS email (`/clearance`, `/subscribe`, 4 PM schedule) — see "Next: Part 3" at the end | A (decided Dec 20) | todo                                                                                                 |
+| 3     | 2    | Architecture diagram `docs/architecture.png`                                         | assign              | todo                                                                                                 |
+| 3     | 3-5  | README, QR code, video, writeup, submission (8 PM target, midnight cutoff)           | assign              | todo                                                                                                 |
 
 Status values: `todo` · `in progress (name, time)` · `done + pushed (date)`.
 
@@ -792,3 +794,33 @@ Older setup notes for A (done unless marked):
 3. ~~Check laptop tools~~ (done): `git --version`, `python --version`, `aws --version`, `sam --version`, `aws sts get-caller-identity`.
 4. ~~**Part 1 step 2:**~~ (done, see status log): `template.yaml` (SAM) with the DynamoDB table `MandiPulse`, the S3 bucket (CORS), the HTTP API, a first `getBoard` Lambda, and `TEXT_MODEL_ID=amazon.nova-lite-v1:0` as an env var. `sam build && sam deploy --guided` (stack `mandipulse`, region `ap-southeast-2`). Done when `GET /board/demo` returns JSON from the live API URL.
 5. Hand over: you commit + push step 2, then the next person pulls, does step 3, and commits + pushes it themselves. One step at a time, no parallel work.
+
+### Next: Part 3 (Sun Dec 20), as of 1:25 PM IST
+**Status check (Dec 20, 1:25 PM IST, read-only review of `main` at `7fdb2d5`):** Parts 1-2 are built, deployed and live-tested. **Not built yet:** clearance + SNS (no `/clearance`, `/subscribe`, SNS topic or 4 PM schedule in `template.yaml`; the board only has an unused clearance section), `docs/architecture.png`, QR code, full README. **DECISION (Dec 20, 1:20 PM IST, Member A):** build clearance + SNS today even though the Part 2 feature freeze has passed, because the official cutoff is midnight IST. Keep the 8 PM internal target for everything else. Do these in order, one at a time.
+
+**1. Clearance + SNS email (Part 3 step 1).** Follow sections 4, 5 and 7 (names below are final):
+- `template.yaml`:
+  - `ClearanceTopic` (`AWS::SNS::Topic`). Every message carries a `marketId` message attribute.
+  - `StartClearanceFunction` → `backend/handlers/start_clearance.py`. EventBridge **ScheduleV2** `cron(0 16 * * ? *)` with `ScheduleExpressionTimezone: Asia/Kolkata` (4:00 PM IST), env `MARKET_IDS=demo` + `TOPIC_ARN`. Writes today's `MODE` row `{mode: "CLEARANCE", startedAt}` and publishes "Evening clearance is open at <market name>" to the topic. A direct invoke with `{"marketId": "demo", "mode": "NORMAL"}` switches it back. **No public route** (same reason as the fog override). The MODE row is per day, so the next day starts NORMAL by itself. Add the stack output `StartClearanceFunctionName`.
+  - `ClearanceFunction` → `backend/handlers/clearance.py`, `POST /clearance` `{marketId, stallId, item, qty, unit, price, discountPct}`. Validate like `submit_price.py` (reuse its `clean_id` / `to_number` / `UNITS`; `discountPct` 1-90; price > 0). **409** if today's MODE isn't CLEARANCE. **Refuse an item whose `BADGE#<stallId>#<item>` is `expired`** (section 6.3: expired items never appear in clearance); copy the badge label into `badge`. Write `CLEAR#<stallId>#<item>` (a new post overwrites it). Publish to SNS: "⚡ <item>: <qty> <unit> at ₹<price> (<d>% off), stall <stallId>. Live board: <Amplify board URL>". Policies: DynamoDBCrud + `SNSPublishMessagePolicy`.
+  - `SubscribeFunction` → `backend/handlers/subscribe.py`, `POST /subscribe` `{marketId, email}`. Check the email format, call `sns.subscribe(Protocol="email", Endpoint=email, Attributes={"FilterPolicy": json.dumps({"marketId": [marketId]})}, ReturnSubscriptionArn=True)`, then write `MARKET#<marketId>` / `SUB#<email>` `{email, createdAt}`. Never log or return the email. Policies: DynamoDBCrud + `sns:Subscribe` on the topic.
+  - `lib/quota.py`: add caps `clearance` (50/day) and `subscribe` (20/day, so nobody can use our API to spam confirmation emails to strangers), returning 429 like `/voice`.
+- Frontend (vanilla JS, `el()`, no innerHTML):
+  - `vendor.html` / `vendor.js`: a "⚡ Flash clear" card, **shown only when the board's `mode` is `CLEARANCE`** (vendor.js already loads `/board`; re-check every 60 s). Fields: item, qty, unit, discount chips 20% / 30%, and a price prefilled from today's median × (1 − discount) that the vendor can edit. Calls `POST /clearance`. Label it in English + the vendor's language (add a `flash` key to `LANGS`).
+  - `board.html` / `board.js`: a rail box "Get evening deals by email" (email + button → `POST /subscribe` → "Check your inbox and tap Confirm"). The clearance banner and section already exist in `board.js` (`renderClearance`); check they show once a crate is posted.
+- `scripts/clearance_demo.py on|off` (direct Lambda invoke, copy `fog_demo.py`) and `scripts/test_clearance.py` (offline tests: MODE check, expired refusal, validation, SNS publish with the `marketId` attribute, quota).
+- Deploy: `sam build && sam deploy`, then `py -3.12 scripts/deploy_frontend.py`.
+- Test: subscribe your own email on the board → click **Confirm subscription** in the AWS email (SNS sends nothing until you confirm, so do this before recording) → `clearance_demo.py on` → vendor page "Flash clear" tomato 30% off → board shows the banner and crate within 20 s, and the email arrives → an expired item is refused → `clearance_demo.py off`.
+- Cost: SNS email is free for the first 1,000 a month and these Lambdas fit the free tier.
+- **Fallback (45-minute rule):** if SNS email doesn't work, ship clearance without SNS (board + vendor button only), and keep SNS out of the video, diagram and README.
+
+**2. `docs/architecture.png` (Part 3 step 2).** Draw only what is deployed: phones → Amplify → API Gateway HTTP API (throttled) → Lambdas getBoard, getUploadUrl, startVoice, getVoice, submitPrice, inspect, refreshFog (+ clearance, subscribe, startClearance once step 1 is live) → S3 (audio, images), Transcribe (batch ta-IN/hi-IN/te-IN/en-IN), Bedrock (**Claude Haiku 4.5** for text and vision), DynamoDB `MandiPulse`; EventBridge Scheduler (every 15 min → refreshFog → Open-Meteo; 4 PM IST → startClearance → SNS email); CloudWatch Logs; SAM; region ap-southeast-2. If you use the official AWS Architecture Icons (draw.io / diagrams.net has them), credit them in the README.
+
+**3. Other gaps before recording:**
+- Near-expiry badge with a **real** packet that expires in 0-2 days (Part 2 "done when", never tested). Don't fake dates.
+- QR code for `https://main.ddxuc9nlh3jja.amplifyapp.com/board.html?market=demo` (section 7 `assets/qr-demo.png`). If there's no QR, the video must not say "scan the QR". Credit the QR tool or library if one is used.
+- README (section 9 Part 3 step 3 + section 11): pitch, live link, screenshots, diagram, AWS services table, setup, AI coding tools used, credits, "no vendor login yet".
+- Sections 3 and 6.3 above still say Nova Lite / Haiku 5.5 / Sonnet 5.5. **The deployed model is Claude Haiku 4.5** for both jobs (see Setup results). Say Haiku 4.5 in the video and writeup.
+- Recording day: `py -3.12 scripts/seed.py`, retake both photo checks (badges are per day), `fog_demo.py off` before and after. Record on the Android phone (iPhone is untested).
+- Video: follow section 10. Show the 2:20-2:40 clearance + email scene only if step 1 passed its test; otherwise cut it and keep the video at 3:00 or under. A full timed script is in the project chat ("MandiPulse demo video script and readiness").
+- Every member: verify student status on AWS Builder Center. Submit on the official form.
