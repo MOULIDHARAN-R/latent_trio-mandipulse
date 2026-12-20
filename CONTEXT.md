@@ -523,7 +523,7 @@ git push origin main
 - [x] Budget / spend limit on ($20/month hard limit), region Sydney
 - [x] Repo created (`latent_trio-mandipulse`). [ ] B and C invited as collaborators
 - [x] Bedrock text test passes with **Nova Lite** (Haiku still denied). [ ] Image test (Nova Lite as stand-in) not done yet; can wait until Part 2
-- [x] Transcribe Tamil done. [ ] Hindi test (optional). [ ] Delete test bucket `mandipulse-test-539883645698` after Hindi test
+- [x] Transcribe Tamil done. [ ] Hindi test (optional). [x] Test bucket `mandipulse-test-539883645698` deleted (Dec 20)
 - [x] Open-Meteo works
 - [ ] Laptop: confirm `git`, `python`, `aws`, `sam` versions and that `aws sts get-caller-identity` shows `member-a`
 - [x] First commit pushed
@@ -695,7 +695,7 @@ Post ✅ in the group when done.
   - So Nova Lite is usable as the text model for Transcribe output; keep confirm-and-edit and the fair-price-band check.
 - DECISION (Dec 18, 6:10 PM IST): use Nova Lite as `TEXT_MODEL_ID` now; switch to Haiku when the support case is resolved.
 - Fallback if no LLM by Dec 18, 6 PM IST (or by Dec 19 morning at the latest): Transcribe -> rule-based parser (Tamil/Telugu/Hindi item word list + number after the rupee sign) -> confirm-and-edit screen. Keep `TEXT_MODEL_ID` / `VISION_MODEL_ID` as env vars so Bedrock can be added back.
-- Test bucket `mandipulse-test-539883645698` (Sydney) exists. DELETE it once testing is done.
+- Test bucket `mandipulse-test-539883645698` (Sydney): **deleted Dec 20** (held only one test voice clip).
 - **Part 1 step 2 DONE (Dec 18, 6:40 PM IST).** Stack `mandipulse` deployed in `ap-southeast-2` with `sam build && sam deploy` (settings saved in `samconfig.toml`, so later deploys are just `sam build && sam deploy`). Created: DynamoDB table `MandiPulse` (on-demand), S3 bucket `mandipulse-mediabucket-qf1ucizq13n2` (CORS, 7-day expiry), HTTP API, `GetBoardFunction`.
   - **ApiUrl:** `https://qlerd8uuwl.execute-api.ap-southeast-2.amazonaws.com`
   - `GET /board/demo` returns HTTP 200 with `{"market":{"id":"demo"},"mode":"NORMAL","fog":null,"items":[],"badges":[],"clearance":[],...}` (empty until `seed.py` runs).
@@ -792,6 +792,8 @@ Post ✅ in the group when done.
 - **Part 3 step 3 README + QR (Member A, Dec 20, ~2:30 PM IST), not committed yet.**
   - QR: `scripts/make_qr.py` (local, `segno` BSD-3, `py -3.12 -m pip install --user segno`) → `frontend/assets/qr-demo.png` (784 px) + `qr-demo.svg`, opens `https://main.ddxuc9nlh3jja.amplifyapp.com/board.html?market=demo`, error correction Q. **Scan it with a phone before recording.** Shown on the landing page (`#gateQr`, hidden for markets other than demo) and in the README. The landing page's "Built on AWS" line now includes SNS. **Frontend must be redeployed** (`deploy_frontend.py`) for the QR to show live.
   - README rewritten: pitch, live links, QR, problem + personas, features, **system architecture** (diagram, components table, Lambda table, price flow, data model, safety/cost guards), API, repo layout, run-it-yourself, honest limits, AI tools, team, credits (segno + Open-Meteo CC BY 4.0 added). **Still to add:** screenshots (placeholder comment in README) and team member names.
+
+- **Repo check (Member A, Dec 20, ~2:45 PM IST), section 11:** repo is **public** (anonymous GitHub API 200). Scanned all 30 commits: no AWS access keys/secrets, private keys, tokens, `.env`/`.csv`/`.pem` files or real email addresses (only test ones like `arjun@example.com`); `samconfig.toml` has no secrets. The AWS account ID appears in CONTEXT.md (old test bucket name); account IDs are not secret, left as is. Old test bucket deleted.
 
 ### Next: Part 2 step 5 (Member B, UI polish), as of Dec 19, ~5:10 PM IST (updated 5:50 PM)
 Steps 1-4 are done + pushed (C still owes the near-expiry packet photo test; it needs no code). Feature freeze 11 PM Sat. **B: the hardening commit above changed `frontend/js/common.js`, `frontend/js/vendor.js` and `frontend/vendor.html`, so run `git pull` before editing them.** Then:

@@ -39,7 +39,48 @@ Winter makes three things worse:
 one hand while weighing; *Arjun*, a shopper and hostel mess manager who wants a fair price and fresh stock, and
 buys in bulk in the evening.
 
-## What it does
+## How MandiPulse solves it
+
+MandiPulse gives everyone at the market the same live information, using only a phone and a web link.
+No app to install, no login, no typing.
+
+**1. Vendors can share prices just by speaking.**
+Selvi taps one big button and says the price in Tamil, the way she would say it to a customer:
+*"thakkali kilo muppadhu rooba"* (tomato, ₹30 a kilo). MandiPulse turns her voice into the item and price, shows
+it back to her to check, and puts it on the market's live board. It also works in Hindi, Telugu and English.
+
+**2. Everyone sees a fair price, not one person's guess.**
+The board combines the latest price from every stall into a **fair range** for each item (for example
+*tomato ₹29–32 per kg, 8 stalls*). Very high or very low prices are left out, so one wrong or greedy price can't
+change the range. Arjun scans the QR code at the market gate and knows what is fair before he starts buying.
+If a vendor's own price is far from the market, the app asks them to double-check it.
+
+**3. Fog delays are seen before they surprise anyone (morning problem).**
+Every 15 minutes MandiPulse checks the weather on the highways that bring trucks to the market. When there is
+thick fog, the board shows a warning like *"Dense fog on NH44: trucks likely delayed"* and lets the top of the
+fair range go up a little. Vendors know early stock is scarce, and shoppers understand why prices are higher
+that morning. When the fog clears, the range goes back to normal by itself.
+
+**4. Leftover produce gets sold instead of thrown away (afternoon problem).**
+At 4 PM the market switches to **evening clearance**. Vendors post their leftover stock at 20% or 30% off in a
+few taps. The deal appears on the board straight away, and shoppers who signed up get an **email**, so bulk
+buyers like Arjun come for it. Vendors earn something instead of nothing, and less food is wasted.
+
+**5. Shoppers can trust what they buy.**
+A vendor can take a photo of a crate, and AI gives a freshness grade (A, B or C) that shoppers see on the board.
+For packets, the AI reads the printed expiry date; items close to expiry are marked, and **expired items are
+marked "Do not sell" and can't be put on clearance.** If the date is unclear, nothing is shown rather than a
+wrong date. Every badge says it is an AI-assisted visual check, not a lab test.
+
+| Problem | What MandiPulse does |
+| --- | --- |
+| Vendors can't type while working, and many prefer their own language | Speak the price in Tamil, Hindi, Telugu or English |
+| Shoppers can't tell what a fair price is | Live fair range from all stalls, opened with a QR code |
+| Morning fog delays trucks and nobody knows | Highway fog check every 15 minutes, with a warning on the board |
+| Afternoon glut, unsold produce goes to waste | 4 PM clearance deals on the board + email alerts |
+| No way to check freshness or expiry | Photo-based freshness and expiry badges; expired stock blocked |
+
+## What it does (feature details)
 
 | Feature | How it works |
 | --- | --- |
